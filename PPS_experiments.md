@@ -103,6 +103,18 @@ rule. Conclusion: no choice of map compensates for 20 s of excitation; the excit
 duration and the cooling window are the binding constraints, so the cycles below vary
 those and keep the scoring fixed.
 
+**What the maps of the 60 s cycle look like** (`data/figures/c02_fast_holes.png`, ROI
+160–270/150–280, rows 1800–2100 = the first 10 s of cooling at 30 fps, raw display):
+`ppt:part=amp,freq=0.01` shows one compact round hot blob, centred **(241,185)** — the
+large hole, 15 px across, the only compact feature in the map — plus a smaller one at
+**(265,223)**, the surface defect the operator flagged. `contrast`/`logslope` show the
+same two features with the opposite sign (the voids cool faster). The band around
+**row 200, cols 180–250**, where the 5-hole row sits, carries no compact feature at all,
+only the broad illumination gradient (the blue edge at col < 165 is the copper tape). So
+the pinned row coordinates have never been confirmed by a visible thermal feature; the
+240 s cycle (δ = 5.5 mm = the whole wall) is the decisive test, and if blobs appear in
+that band their positions will be read off and the coordinates refined.
+
 ## Acquisition implemented (2026-12-02)
 
 `acquisition/camera/thermography.cpp` (built):

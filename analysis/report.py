@@ -200,7 +200,9 @@ def main(argv: list[str] | None = None) -> int:
                         "area": int(item["area"]),
                         "contrast": float(item["contrast"]),
                         "matched": round(float(item["matched"]), 2),
+                        "band_snr": round(float(item["band_snr"]), 2),
                         "pass": bool(item["pass"]),
+                        "pass_compact": bool(item["pass_compact"]),
                     }, sink)
     if sink:
         sink.close()

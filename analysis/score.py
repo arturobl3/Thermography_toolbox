@@ -139,16 +139,39 @@ def snr_plane(
     area = int((labels == centre_label).sum()) if centre_label else 0
     peak_index = np.argmax(np.where(window, sign * residual, -np.inf))
     peak_row, peak_col = np.unravel_index(int(peak_index), residual.shape)
+    band = band_pass(defect_map)
+    disc = dist <= radius
+    annulus = (dist >= ring[0]) & (dist <= ring[1])
+    for ex_row, ex_col, ex_radius in exclusions or []:
+        annulus &= np.hypot(ys - ex_row, xs - ex_col) > ex_radius
+    if int(annulus.sum()) >= 16:
+        samples = band[annulus]
+    else:
+        samples = band
+    band_sigma = 1.4826 * float(np.median(np.abs(samples - np.median(samples))))
+    band_snr = float(np.median(band[disc])) / band_sigma if band_sigma > 0 and disc.any() else 0.0
     return {
         "snr": value,
         "contrast": contrast,
         "sigma": sigma,
         "n_bg": n,
         "area": area,
+        "band_snr": band_snr,
         "peak_row": int(peak_row),
         "peak_col": int(peak_col),
         "offset": float(np.hypot(peak_row - row, peak_col - col)),
     }
+
+
+def band_pass(defect_map: np.ndarray, small: float = 2.0, large: float = 10.0) -> np.ndarray:
+    """Difference of Gaussians: the map band-passed at the defect scale (a hole is a
+    12 px disc, so 2 and 10 px brackets it). A broad background gradient - lamp stripes,
+    the tape edge, the ring edge - is removed, so this is the compactness test: a plane
+    SNR that comes from a plateau survives the plane fit but not the band-pass."""
+    d = np.asarray(defect_map, dtype=np.float64)
+    return ndimage.gaussian_filter(d, small, mode="nearest") - ndimage.gaussian_filter(
+        d, large, mode="nearest"
+    )
 
 
 def snr_map(defect_map: np.ndarray, radius: int = 6, ring: tuple[int, int] = (10, 18)) -> np.ndarray:
@@ -210,6 +233,7 @@ def score_map(
                 "sigma": metrics["sigma"],
                 "n_bg": metrics["n_bg"],
                 "area": metrics["area"],
+                "band_snr": metrics["band_snr"],
                 "peak_row": int(row0 + metrics["peak_row"]),
                 "peak_col": int(col0 + metrics["peak_col"]),
                 "offset": metrics["offset"],
@@ -218,6 +242,14 @@ def score_map(
                     abs(metrics["snr"]) >= min_snr
                     and metrics["area"] >= min_area
                     and metrics["offset"] <= max_offset
+                ),
+                # the fixed criterion plus the compactness test: the defect must also be
+                # a defect-scale blob in the band-passed map
+                "pass_compact": (
+                    abs(metrics["snr"]) >= min_snr
+                    and metrics["area"] >= min_area
+                    and metrics["offset"] <= max_offset
+                    and abs(metrics["band_snr"]) >= min_snr
                 ),
             }
         )
