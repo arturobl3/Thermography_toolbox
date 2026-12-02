@@ -132,12 +132,13 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-def filtered_cube(band, valid, R, half: int = 20, exclude_cols=(), exclude_radius: float = 8.0):
+def filtered_cube(band, valid, R, half: int = 20, exclude_cols=(), exclude_radius: float = 8.0, bg_mask=None):
     """Disc-filtered, background-removed residual per bin and its per-bin noise
-    (row-band sigma at the hole row, d = 12.5)."""
+    (row-band sigma at the hole row, d = 12.5). bg_mask: known defect discs kept out of
+    the background (band.along_residual)."""
     Fs, noise = [], []
     for r in R:
-        F = B.disc_filter(B.along_residual(r, band, half, valid))
+        F = B.disc_filter(B.along_residual(r, band, half, valid, bg_mask=bg_mask))
         F[~valid] = np.nan
         Fs.append(F)
         noise.append(B.row_noise(F, band, 12.5, exclude_cols=exclude_cols, exclude_radius=exclude_radius))

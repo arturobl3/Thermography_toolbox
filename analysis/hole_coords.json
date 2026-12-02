@@ -1,5 +1,5 @@
 {
-  "comment": "Drilled 5-hole row of the PPS ring, full-frame pixels (640x512), mounting of S3_hole_test_back and c01..c11 (2026-12-02, second pass). Measured, not assumed: inner ring edge = quadratic fit of the maximum row gradient (analysis.band.fit_edge), the row lies d = 12.5 px (4 mm at 3.13 px/mm) below that curved edge. Only h1 is detected (PPS_experiments.md, second pass); h2..h5 positions are unknown: the row band is given instead, and no pins are invented for them. SUPERSEDES the first-pass pins (row 200, cols 180/198/215/233/250, 17 px pitch), which were never measured: row 200 is 6 px above the row at col 189 and on the ring edge (d ~ 3-6) at cols 233-250, and the 17 px pitch had no source.",
+  "comment": "Drilled 5-hole row of the PPS ring, full-frame pixels (640x512), mounting of S3_hole_test_back and c01..c12 (2026-12-02, second pass). h1 is measured (detected: the deepest-drilled hole, leftmost). h2..h5 come from the user (2026-12-02 evening): to the right of h1, same height, spanning about cols 200-250; placed here at equal spacing on h1's row (frame row 206). They are not detected (PPS_experiments.md). Inner ring edge for reference: row = polyval(edge_coef_row_of_col, col) (curved; the row is 11.4-14 px below it at these columns). SUPERSEDES the first-pass pins (row 200, cols 180/198/215/233/250): their pitch is close to the user's layout, but row 200 is 6 px above the holes and col 180 is not a hole.",
   "edge_coef_row_of_col": [
     -0.00158136589,
     0.660957604,
@@ -16,7 +16,8 @@
       "250": 204.5,
       "270": 201.3,
       "295": 195.5
-    }
+    },
+    "note": "the curved-edge row band; the user's layout puts all five holes at frame row ~206"
   },
   "defects": [
     {
@@ -27,6 +28,38 @@
       "band_d": 12,
       "detected": true,
       "note": "leftmost hole of the row, the only one detected: matched-filter SNR 5-12 in the long heats, 13.4 stacked over 7 heats; the most deeply drilled (smallest ligament, ~0.5-1.5 mm)"
+    },
+    {
+      "id": "h2",
+      "row": 206,
+      "col": 204,
+      "radius": 5,
+      "detected": false,
+      "note": "user layout (approximate column), drilled less deep than h1; not detected"
+    },
+    {
+      "id": "h3",
+      "row": 206,
+      "col": 219,
+      "radius": 5,
+      "detected": false,
+      "note": "user layout (approximate column), drilled less deep than h1; not detected"
+    },
+    {
+      "id": "h4",
+      "row": 206,
+      "col": 235,
+      "radius": 5,
+      "detected": false,
+      "note": "user layout (approximate column), drilled less deep than h1; not detected"
+    },
+    {
+      "id": "h5",
+      "row": 206,
+      "col": 250,
+      "radius": 5,
+      "detected": false,
+      "note": "user layout (approximate column), drilled less deep than h1; not detected"
     }
   ],
   "exclude": [

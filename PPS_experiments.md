@@ -2,8 +2,10 @@
 
 Two passes over the same sample and mounting, both on 2026-12-02. The **second pass**
 (this part) re-measured the geometry, re-analysed every acquisition of the first pass with
-edge-aware scoring, added E10–E11, calibrated a heat model on the control and measured
-the detection limit by injecting model holes into the real recordings. The **first pass**
+edge-aware scoring, added E10–E12, calibrated a heat model on the control and measured
+the detection limit by injecting model holes into the real recordings. In the evening the
+user gave the layout of holes 2–5 (same row, to the right of hole 1, cols ~200–250); they
+were then scored at those positions (*Holes 2–5 at the user's positions*). The **first pass**
 (E0–E9, an earlier agent) is kept unchanged at the end, marked superseded; where it is
 wrong, the correction is listed in *Corrections to the first pass*.
 
@@ -18,18 +20,23 @@ agree that they cannot be with this setup.**
   per session: `data/figures/band/mf_sessions.png`.
 - **Hole 1** (leftmost, frame (206, 189), 12 px = 3.8 mm below the inner edge) is a
   compact blob in every long heat and 13.4σ in the stack of seven heats.
-- **Holes 2–5:** nothing along the row above the null level, in any session, any method,
-  or the stack. The injected-hole test says a hole is found in the best single heat only
+- **Holes 2–5** (user layout: frame row 206, cols ~204/219/235/250): nothing along the row
+  above the null level, in any session, any method, or the stack. Scored at their positions
+  (`data/figures/band/pinscan.png`), h3–h5 sit inside the range of seven null pins in all 11
+  heats; h2 is high, but by the amount of hole 1's flank 15 px away, not more. The injected-hole test says a hole is found in the best single heat only
   if its ligament (material left between the hole tip and the imaged face) is under
   about **1.4 mm** (blind search, SNR 5), or about 1.7 mm if its column were known
   (SNR 4). Hole 1's own ligament comes out at 0.5–1.5 mm, so a second hole drilled
   0.5–1 mm shallower is already below the limit: the null is what the physics predicts.
+  At the four known positions the limit is a ligament of ~2–3 mm for h3–h5, and for h2
+  ~1–1.5 mm more than hole 1's (`data/figures/band/limit_pins_masked.jsonl`).
 - **Next step is physical**, not more lamp time: see *Proposed physical changes*.
 
 | feature | frame (row, col) | band (d, col) | result | evidence |
 |---|---|---|---|---|
 | hole 1 | (206, 189) | (12, 189) | **detected** | matched-filter SNR +11.7 (`c03_cont240`), +8.7 (`c09`), +6.9 (`c10`), +6.8 (`c05`), +5.6 (`c02`), +5.0 (`c04`), +4.6 (`c06`); stack of 7: **+13.4**. Delayed onset: relative contrast ~0 at first, +0.7–0.9 % at 10–50 s against the band median (relative-rise maps, `analysis.limit --method rel` baseline). |
-| holes 2–5 | on the row band, cols ~195–296 (unknown) | (12.5, 195–296) | **not detected** | best row maxima away from hole 1 and the tape corner: ≤ +4.9 single session at changing columns; stack +4.6 at (223, d 17) against a stack null of 5.9–7.0; comb search over pitches 10–36 px: best 2.56 vs null 2.50. Limit: ligament ≳ 1.4–1.7 mm (figure `data/figures/band/limit.png`). |
+| hole 2 | (206, ~204), user layout | (~11, 204) | **not separable from hole 1's flank** | pinned SNR +3.4 to +16.7 in every heat, but a constant 0.15–0.34 of hole 1's (also in the 10 s and 20 s heats, which cannot reach a hole under more material); the row profile falls smoothly from hole 1 with no second peak; a model hole of the same geometry has a 0.15–0.26 flank at 15 px. E12 (870 s) gives 0.46 in the matched filter, but 0.12–0.18 in the individual time bins where hole 1 is positive (below). Limit: ligament ≳ ℓ1 + 1–1.5 mm. |
+| holes 3, 4, 5 | (206, ~219 / ~235 / ~250), user layout | (11–14, …) | **not detected** | pinned SNR, mean over 11 heats: 2.01 / 1.31 / 2.00, against null-pin means 1.32–1.95; no heat puts any of them clearly above its own nulls (`pinscan.jsonl`). Blind row search: ≤ +4.9 single session at changing columns; stack +4.6 at (223, d 17) against a stack null of 5.9–7.0; comb search over pitches 10–36 px: best 2.56 vs null 2.50. Limit at the pins: ligament ~2.3 / ~2.0 / ~2.5–3 mm (`limit_pins_masked.jsonl`); blind ~1.4–1.7 mm (`limit.png`, `row_limit.png`). |
 | control (large hole) | (236–237, 186) | (43–44, 186) | detected, every session | +8.8 (`c07`, 10 s heat) to +28.9 (`c10`); the test the maps must pass. |
 | F | (259–262, 224), elongated | (66, 224) | feature, not a row hole | contrast +20 % relative from the first frames of heating, decaying: behaves like a surface (absorptivity/emissivity) feature. Not confirmed. |
 
@@ -58,12 +65,16 @@ area on both sides.
 
 ## Corrections to the first pass
 
-1. **Row position and pitch were never measured.** `hole_coords.json` pinned the row at
+1. **Row position was never measured.** `hole_coords.json` pinned the row at
    frame row 200, cols 180/198/215/233/250 (17 px pitch), described as "from the
-   operator". The user gave only "around row 205, ~4 mm below the top edge"; the pitch
-   had no source. Row 200 is 6 px above the measured row at col 189, and at cols 233–250
-   it sits 3–6 px below the curved edge, i.e. on the edge itself. Every first-pass score
-   of h1–h5 was taken at the wrong place. Replaced: `analysis/hole_coords.json`.
+   operator". The user gave only "around row 205, ~4 mm below the top edge". Row 200 is
+   6 px above the measured row at col 189, and at cols 233–250 it sits 3–6 px below the
+   curved edge, i.e. on the edge itself, and col 180 is 9 px left of hole 1. Every
+   first-pass score of h1–h5 was taken at the wrong place. Replaced:
+   `analysis/hole_coords.json`. *Correction to this correction:* an earlier version of
+   this item said the 17 px pitch "had no source". The user's layout given later (holes
+   2–5 right of hole 1 over cols ~200–250, i.e. ~15 px apart) shows the pitch was close;
+   its source is still not recorded.
 2. **"Operator" credits.** The large hole and the scorer's thresholds were attributed to an
    operator. The user pointed out one clearly visible defect (the large hole); every other
    "operator" statement (row span, surface defect at (261, 222), stripe exclusions) was the
@@ -107,6 +118,9 @@ Code in `analysis/` (all runnable as `.venv/bin/python -m analysis.<module>`):
 | `physics.py`, `inject.py` | heat model: axisymmetric finite-volume hole (3 mm, 118° drill point) in a 5.5 mm slab; absorbed flux q(t) fitted to the sound-area response (rise while the lamps warm, afterglow after switch-off) and convolved with the model's step response |
 | `limit.py`, `limitfig.py` | **detection limit**: one model hole at a time added to the real binned recording on the row, full pipeline re-run, SNR read at the injected hole (`data/figures/band/limit.jsonl`, `limit.png`) |
 | `lockin.py` | phase/amplitude per pixel over whole cycles of a periodic heat, same band SNR |
+| `pinscan.py` | holes at their known positions against seven null pins treated identically, hole 1 kept out of the background (`pinscan.jsonl`, `pinscan.png`) |
+| `flank.py` | is h2 more than hole 1's flank: profile anisotropy against an injected model hole, and h2's time shape against the flank's |
+| `rowfig.py` | per-column data along the hole row and the per-column ligament limit from dense injections (`row_limit.png`, `row_limit.json`, `limit_dense.jsonl`) |
 
 Thresholds come from the data, not from a fixed rule: random maxima of a single-session
 row search reach 3–5; in the seven-heat stack, rows without known features reach 5.9–7.0
@@ -133,6 +147,7 @@ hole 1 (> 10 px) and the tape corner (cols < 180). Lamp distance 0.55 m througho
 | E9 | `c09_train150` | 150 s on / 150 s off × 2 | +23.9 | +8.7 | +4.5 at (223, d 18) |
 | E10 | `c10_cont290` | 290 s continuous (the longest stretch allowed) | **+28.9** | +6.9 | +3.4 at (295, d 18) |
 | E11 | `c11_lockin120` | 60 s on / 60 s off × 7 (120 s period, 420 s on) | +22.4 (lock-in phase +21.1) | +5.3 (phase +2.1) | +4.1 at (295, d 20), right tape edge |
+| E12 | `c12_train290x3` | 290 s on / 60 s off × 3 (870 s on, the most the caps allow) | +20.7 | +5.4 | +2.8 at (295, d 19), right tape edge |
 | stack | E3–E7, E9, E10 | — | +42.2 | **+13.4** | +4.6 at (223, d 17); null rows 5.9–7.0 |
 
 **E10** `c10_cont290` (17:57): `thermography 27300 c10_cont290 300 0 --illum cont:290
@@ -151,6 +166,23 @@ excitation suited to the deep holes, a 120 s period (diffusion length √(α/πf
 control +22.4 (matched filter) and +21.1 (lock-in phase), hole 1 +5.3 / +2.1, nothing on the
 row (`data/figures/band/lockin.jsonl`, `data/figures/band/lockin/c11_lockin120_lockin.npz`).
 More on-time and the right frequency do not lift holes 2–5.
+
+**E12** `c12_train290x3` (19:24–19:56): `thermography 58500 c12_train290x3 300 0 --illum
+train:290:60:3 --fast 9300 --every 10`; lamps on 10.1–300.1, 360.1–650.1, 710.1–1000.1 s
+(870 s on, each stretch 290 s, lamp frames 301–29973), 58 500 grabs at 29.97 fps, 14 220
+saved, no gaps. Probe before: +86.0 DN vs `c11` (equilibrium). Purpose: the one setting
+the raised caps allow that had not been run, the maximum total on-time, which first pass's
+this document had first argued against (see *Negative result* below). The sample peaked at 49.4 °C camera (~59 °C
+real, with the ~−8 °C bias), just under the 60 °C kept so far. Result: the control +20.7
+(+24.2 in the pinned scan), hole 1 +5.4 (+30.1 pinned), and nothing new on the row. In the
+matched-filter map hole 1's blob is ~2.5 px further right of the control than in the other
+long heats, and h2/h1 = 0.46 instead of 0.15–0.34. Checked as a possible hole-2
+contribution: in the individual time bins where hole 1's residual is clearly positive
+(53, 90, 437, 1256 s) the ratio at col 204 is 0.12–0.18 and hole 1's centroid is at cols
+186–189, as in `c03`/`c10`. The extra width comes from the projection, which mixes
+bins of both signs, and from a strong structure in the matched-filter map next to the left tape (cols 177–183,
+−1.5× to +1.6× hole 1's value depending on the background mask) that appears only in this
+heat. So E12 does not show hole 2.
 
 Lock-in phase maps (`analysis.lockin`, cycles after the first): the control stands out in
 phase in every periodic heat (`c06` +10.5, `c04` −12.2, `c05` +28.1) but hole 1 does not
@@ -211,18 +243,99 @@ limit by ~0.5 mm, not to the 3–4 mm ligaments of the shallow holes.
 
 **Negative result, per missing hole.** (a) Excitation covered 1 s–290 s single heats,
 4–150 s trains and square waves up to 420 s total on-time (E1–E11), at the measured row,
-with the control passing in every one of them (+8.8 to +28.9). The one setting the raised caps
-allow and that was not run is the maximum total on-time, 3 × 290 s with 60 s breaks (870 s).
-Not run on purpose: hole 1 already weakens from 240 s to 290 s (+11.7 → +6.9) and E10/E11 add
-nothing on the row, because more energy raises ΔT but not the relative contrast. It would also
-take the sample from ~52 °C real at the end of E10 (camera 42.4 °C, ROI median) to an estimated
-~65–70 °C, past the < 60 °C this setup has been kept under. (b) The calibrated model
+and the maximum the caps allow, 3 × 290 s with 60 s breaks (870 s on, E12), with the control
+passing in every one of them (+8.8 to +28.9). An earlier version of this paragraph explained
+why the 870 s train would not be run (hole 1 weakens past 240 s; an estimated ~65–70 °C). After
+the user asked to keep testing, it was run: the sample peaked at ~59 °C real, not 65–70 °C, and
+the row shows nothing new, as predicted (E12). At the user's positions the holes were also scored
+directly (h3–h5 at the null in all 11 heats, h2 at hole 1's flank level). (b) The calibrated model
 gives each hole a contrast that falls ~2× per 0.5 mm of extra ligament, and the injections
 put the visibility limit at a ligament of ~1.4–1.7 mm, while hole 1 itself sits at 0.5–1.5 mm.
 With five holes of increasing depth in a 5.5 mm wall, holes 2–5 have more material over
 them than hole 1; a step of ≥ 0.5–1 mm per hole already puts hole 2 at or past the limit
 and holes 3–5 well beyond it (ligament ≳ 2–4 mm, contrast ≤ 0.3–0.8 %). The null is
 consistent with the physics; it does not need any hole to be missing from the sample.
+
+## Holes 2–5 at the user's positions (evening, 2026-12-02)
+
+The user then gave the layout: hole 1 (the one found) is the most deeply drilled; the
+other four lie to its right on the same row, spanning about cols 200–250. They are pinned
+at frame row 206, cols 204/219/235/250 (`analysis/hole_coords.json`, h2–h5, marked
+"user layout, approximate"). This amends correction 1 above: the first pass's 17 px pitch
+was close to the real layout; what it got wrong was the row (200) and the first column (180).
+
+**Pinned scan** (`analysis.pinscan`, records `data/figures/band/pinscan.jsonl`, figure
+`data/figures/band/pinscan.png`). Hole 1 is kept out of the background estimate (it is
+15 px from h2 and its own disc biased the old background), all other pins and seven null
+pins (same row at cols 265/280, and a parallel row 22 px lower at cols 219–280) are
+treated identically. Matched-filter SNR, best template stretch:
+
+| session | control | h1 | h2 | h3 | h4 | h5 | null pins (min…max) |
+|---|---|---|---|---|---|---|---|
+| `c01_cont20` | +21.6 | +12.8 | +3.4 | +2.6 | +1.9 | +2.8 | 1.2…3.1 |
+| `c02_cont60` | +29.1 | +30.4 | +4.6 | +1.4 | +2.0 | +1.6 | 1.0…3.3 |
+| `c03_cont240` | +20.2 | +55.2 | +15.3 | +2.9 | +0.7 | +1.5 | 0.1…2.3 |
+| `c04_square` | +25.2 | +24.4 | +7.5 | +1.3 | +1.4 | +2.9 | 1.2…2.8 |
+| `c05_train` | +27.0 | +31.8 | +9.4 | +2.8 | +1.6 | +2.7 | 0.9…2.5 |
+| `c06_lowsquare` | +36.4 | +25.1 | +4.7 | +1.9 | +1.2 | +0.9 | 0.6…2.2 |
+| `c07_cont10` | +13.5 | +12.2 | +4.1 | +1.2 | +2.5 | +1.8 | 1.5…3.1 |
+| `c09_train150` | +27.6 | +48.3 | +10.8 | +3.1 | +1.1 | +2.1 | 1.0…2.2 |
+| `c10_cont290` | +35.8 | +59.3 | +16.7 | +1.7 | +1.1 | +2.1 | 0.8…2.8 |
+| `c11_lockin120` | +26.5 | +22.5 | +6.8 | +1.7 | +0.4 | +2.0 | 0.2…2.6 |
+| `c12_train290x3` | +24.2 | +30.1 | +13.9 | +1.5 | +0.5 | +1.5 | 0.1…1.9 |
+| mean over sessions | | 32.0 | 8.9 | 2.01 | 1.31 | 2.00 | null-pin means 1.32…1.95 |
+
+- **h3, h4, h5: at null level.** Their session means (2.01, 1.31, 2.00) sit at the top edge
+  of the seven null-pin means (1.32–1.95) or below them: h3 and h5 rank first of eight, which
+  random clutter does one time in eight, and only by 0.05; h4 ranks last. Per session, a pin
+  beats the maximum of its seven nulls by chance one time in eight: h3 does so in 3 of 11
+  heats (`c03` 2.9 vs 2.3, `c05` 2.8 vs 2.5, `c09` 3.1 vs 2.2; binomial chance ≥ 3 of 11:
+  0.15, higher still since the clutter repeats between heats), h5 in 2 (chance 0.41), h4 in
+  none. No value at h3–h5 reaches the known-position threshold of 4 in any heat.
+- **h2 is high in every session (+3.4 to +16.7), but it is hole 1's flank**, not a second
+  hole: its value is a near-constant 0.15–0.34 of hole 1's in every session up to E11 (E12:
+  0.46, explained under E12 above), including the
+  10 s and 20 s heats, which cannot reach a hole drilled less deep than hole 1. The row
+  profile falls smoothly from hole 1 (c03: 54 at col 189, 24.5 at 198, 12.2 at 204, 4.8 at
+  213) with no separate peak (`analysis.flank`). A model hole injected with the same
+  geometry (the same distance from the right tape, col 285–288) has a flank of 0.15–0.26 of
+  its peak at 15 px, against hole 1's 0.22–0.24: `c03` is fully explained, `c10` leaves at
+  most ~0.1 of hole 1's peak. The time-shape test (h2's curve against hole 1's own flank
+  curve, scaled) shows no later component, which a hole under more material would add.
+- *Withdrawn:* a first version of the pinned scan masked all five discs out of the
+  background. At a 15 px pitch the radius-8 discs merge into one masked span (cols
+  181–258), the separable median then has no data across it, and the illumination gradient
+  reads as signal (h1 43, h2 16, h3 15, with h3 still at +12–14 in the 10–20 s heats). Those
+  numbers are not used.
+
+**Detection limit at each pin** (`analysis.limit --row 206 --cols 204,219,235,250
+--mask-pins`, records `data/figures/band/limit_pins_masked.jsonl`): one model hole injected
+at the pin, hole 1 masked as above, SNR at the pin; a hole is "seen" when it beats the
+session's null-pin maximum (`c10` 2.8, `c03` 2.3, `c02` 3.3):
+
+| pin | `c10_cont290` (ligament 1.0 / 1.5 / 2.0 / 2.5 mm) | `c03_cont240` | `c02_cont60` | limit (best session) |
+|---|---|---|---|---|
+| h2 (204) | 25.7 / 22.7 / 21.5 / 20.7 on a flank of 16.7 | 22.2 / 20.0 / 18.7 / 18.0 on 15.3 | 6.9 / 5.8 / 5.2 / 4.9 on 4.6 | set by hole 1's flank: an h2 contributing < ~0.1 of hole 1 hides in it, i.e. ligament ≳ ℓ1 + 1–1.5 mm |
+| h3 (219) | 6.8 / 4.1 / 3.1 / 2.6 | 8.0 / 5.6 / 4.9 / 4.6 (data alone 2.9) | 4.1 / 2.5 / 1.8 / 1.6 | ~2.3 mm |
+| h4 (235) | 10.2 / 5.2 / 2.9 / 2.0 | 5.1 / 2.2 / 1.4 / 1.1 | 4.1 / 2.7 / 2.0 / 1.8 | ~2.0 mm |
+| h5 (250) | 10.3 / 6.6 / 4.8 / 3.9 | 4.7 / 3.2 / 2.1 / 1.4 | 4.7 / 3.3 / 2.6 / 2.3 | ~2.5–3 mm |
+
+At known positions the limit is 2–3 mm of ligament, about 0.5–1 mm more than the blind
+limit, and the data at h3–h5 sit at the null. With hole 1 at 0.5–1.5 mm and the four
+others drilled less deep, the per-hole statement is: h3, h4, h5 each have a ligament
+above ~2–3 mm (contrast below ~0.3–0.8 % of ΔT in the model), or they would have been
+seen at their positions; h2's ligament exceeds hole 1's by more than ~1–1.5 mm, or it
+would stand out of hole 1's flank. Holes drilled to decreasing depth, hole 2 at least
+~1–1.5 mm shallower than hole 1 and each further hole ~0.5 mm shallower again, satisfy all
+four statements at once, so the null needs nothing unusual
+from the sample. A depth gauge on the drilled face would test it directly.
+
+The per-position figure for the blind search (`data/figures/band/row_limit.png`,
+`analysis.rowfig`) shows the same along the whole row: the data (top) and the largest
+ligament still seen at each column (bottom, from injections every 7 px into `c03` and `c10`,
+hole 1 not masked, so the limit drops to ~0.5–0.7 mm next to it at col 203). The stack of
+the nine long heats (E3–E7, E9–E12, renormalised by its own row noise) peaks at +3.7 at
+col 227 away from hole 1, below the blind threshold of 5.
 
 ## Proposed physical changes (not performed)
 
@@ -240,10 +353,10 @@ By expected payoff, with the evidence for each:
    (`mf_frame.png`, left panel), and the band background has to remove that gradient,
    taking a deep hole's broad contrast with it. A diffuser or a symmetric lamp
    arrangement around the row lets the background window grow past a deep hole's width.
-3. **Ground truth for the row**: a photograph of the drilled face with a scale, or one
-   recording viewing the drilled face, fixes the five columns, so each hole can be scored
-   at a known position (SNR 4 instead of 5, i.e. ~0.3–0.5 mm more ligament) and the
-   (223, d 17) candidate can be confirmed or dropped. A depth measurement of the holes
+3. **Ground truth for the row**: the user's layout gives the columns approximately
+   (scored above). A photograph of the drilled face with a scale, or one recording viewing
+   the drilled face, would fix them to a pixel; the (223, d 17) candidate, 4 px right of and
+   5 px below the h3 pin, could then be confirmed or dropped. A depth measurement of the holes
    (depth gauge) would turn the model's ligament scale into a check rather than an estimate.
 4. **Overnight repeats** of the 240–290 s heat for stacking are possible with the current
    setup, but are capped at ~2× in SNR by the correlated clutter: worth it only after (1).
@@ -276,7 +389,7 @@ source /opt/pleora/ebus_sdk/Ubuntu-22.04-x86_64/bin/set_puregev_env.sh
 ```
 
 Raw-DN equilibrium before each new heat of this pass: E10 +45.7 DN vs `c09`; E11 +100.1 DN
-vs `c10` (+52.5 vs `c09`), 34 min after E10's lamps went off.
+vs `c10` (+52.5 vs `c09`), 34 min after E10's lamps went off; E12 +86.0 DN vs `c11`.
 
 ---
 

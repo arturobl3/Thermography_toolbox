@@ -186,7 +186,7 @@ def _running_nanmedian(A: np.ndarray, half: int, axis: int) -> np.ndarray:
 
 
 def along_residual(A: np.ndarray, band: Band, half: int = 20, valid: np.ndarray | None = None,
-                   half_d: int = 15) -> np.ndarray:
+                   half_d: int = 15, bg_mask: np.ndarray | None = None) -> np.ndarray:
     """Two-pass separable background removal in band coordinates.
 
     Pass 1: A minus its running median along each band row (window 2*half+1 columns).
@@ -195,17 +195,38 @@ def along_residual(A: np.ndarray, band: Band, half: int = 20, valid: np.ndarray 
     Pass 2: the pass-1 residual minus its running median along d (window 2*half_d+1
     rows). Whatever depends on c only - the lamps' vertical stripes, the one-sided
     median next to the tilted tape - cancels. A ~9 px hole is small against both
-    windows and survives. Tape and masked pixels are NaN."""
+    windows and survives. Tape and masked pixels are NaN.
+
+    bg_mask (band shape, True = keep out of the background): known defect discs. They
+    are left out of both running medians, so a strong neighbour (hole 1 next to hole 2
+    at a 15 px pitch) does not bias the background, but their residual is computed."""
     A = np.array(A, dtype=np.float64)
     A[:, tape_mask(band)] = np.nan
     if valid is not None:
         A[~valid] = np.nan
-    R1 = A - _running_nanmedian(A, half, axis=1)
+    Ab = A
+    if bg_mask is not None:
+        Ab = A.copy()
+        Ab[bg_mask] = np.nan
+    R1 = A - _running_nanmedian(Ab, half, axis=1)
     if not half_d:
         return R1
+    R1b = R1
+    if bg_mask is not None:
+        R1b = R1.copy()
+        R1b[bg_mask] = np.nan
     if band.tape_l is None:
-        return R1 - _running_nanmedian(R1, half_d, axis=0)
-    return R1 - _sheared_median(R1, band, half_d)
+        return R1 - _running_nanmedian(R1b, half_d, axis=0)
+    return R1 - _sheared_median(R1b, band, half_d)
+
+
+def disc_mask(band: Band, centres_dc, radius: float = 8.0) -> np.ndarray:
+    """Band-shaped mask of discs at (d, col) centres."""
+    dd, cc = np.meshgrid(band.ds, band.cols, indexing="ij")
+    m = np.zeros(dd.shape, dtype=bool)
+    for d, c in centres_dc:
+        m |= np.hypot(dd - d, cc - c) <= radius
+    return m
 
 
 def _sheared_median(R: np.ndarray, band: Band, half_d: int) -> np.ndarray:

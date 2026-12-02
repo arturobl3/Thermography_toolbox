@@ -38,12 +38,12 @@ from analysis import regress as RG
 EXCL_R = 22.0
 
 
-def rel_maps(band, valid, dT, tc, origin, excl, t_range=(8.0, 200.0)):
+def rel_maps(band, valid, dT, tc, origin, excl, t_range=(8.0, 200.0), bg_mask=None):
     """{bin: SNR map} of the relative rise per time bin (see --method rel)."""
     A = B.unwrap(dT, band, origin)
     out = {}
     for k in np.where((tc >= t_range[0]) & (tc <= t_range[1]))[0]:
-        F = B.disc_filter(B.along_residual(A[k] / np.nanmedian(A[k][valid]), band, 20, valid))
+        F = B.disc_filter(B.along_residual(A[k] / np.nanmedian(A[k][valid]), band, 20, valid, bg_mask=bg_mask))
         F[~valid] = np.nan
         S = np.full_like(F, np.nan)
         for i, d in enumerate(band.ds):
@@ -71,7 +71,12 @@ def main(argv=None) -> int:
     ap.add_argument("--ells", default="0.75,1,1.25,1.5,2,2.5,3")
     ap.add_argument("--cols", default="215,245,275")
     ap.add_argument("--d", type=float, default=12.5)
+    ap.add_argument("--row", type=float, help="inject at this frame row instead of d below the edge "
+                    "(the user's layout: holes 2-5 on hole 1's row, frame row ~206)")
     ap.add_argument("--method", choices=("mf", "rel"), default="mf")
+    ap.add_argument("--mask-pins", action="store_true",
+                    help="keep the detected hole discs of analysis/hole_coords.json (hole 1) out of the "
+                         "background, as analysis.pinscan does")
     ap.add_argument("--out")
     ap.add_argument("--contrast-json", help="only write the model's peak contrast per ligament here")
     args = ap.parse_args(argv)
@@ -99,11 +104,16 @@ def main(argv=None) -> int:
         return 0
     sink = open(args.out, "a") if args.out else None
 
+    bgm = None
+    if args.mask_pins:
+        pins = [p for p in json.load(open("analysis/hole_coords.json"))["defects"] if p.get("detected")]
+        bgm = B.disc_mask(band, [(p["row"] - float(band.edge(p["col"])), p["col"]) for p in pins])
+
     def mf(dTi, excl):
         if args.method == "rel":
-            return rel_maps(band, valid, dTi, tc, O, excl)
+            return rel_maps(band, valid, dTi, tc, O, excl, bg_mask=bgm)
         R, _ = RG.residual_from_bins(band, valid, dTi, lamp, counts)
-        Fs, noise = RG.filtered_cube(band, valid, R, exclude_cols=excl, exclude_radius=EXCL_R)
+        Fs, noise = RG.filtered_cube(band, valid, R, exclude_cols=excl, exclude_radius=EXCL_R, bg_mask=bgm)
         return RG.matched_maps(band, valid, tc, Fs, noise, exclude_cols=excl, exclude_radius=EXCL_R)
 
     def at(S, c, d, win=2):
@@ -111,22 +121,23 @@ def main(argv=None) -> int:
         return float(np.nanmax(S[i - win:i + win + 1, j - win:j + win + 1]))
 
     base = mf(dT, [189])
-    base_snr = {c: max(at(S, c, args.d) for S in base.values()) for c in cols + [189]}
+    dpos = {c: (args.row - float(band.edge(c)) if args.row is not None else args.d) for c in cols}
+    base_snr = {c: max(at(S, c, dpos.get(c, args.d)) for S in base.values()) for c in cols + [189]}
     print(f"{name} [{args.method}] alpha={args.alpha} eta={args.eta} t_off={t_off:.1f}; no injection: "
           + " ".join(f"{c}:{v:+.1f}" for c, v in base_snr.items()), flush=True)
     for ell in [float(x) for x in args.ells.split(",")]:
         r, C = IJ.contrast_profile(ell, args.alpha, tg, q)
         snr, h1s = {}, []
         for c in cols:
-            maps = mf(IJ.inject(dT, np.zeros_like(dT[0]), tc, O, [(band.edge(c) + args.d, c)],
+            maps = mf(IJ.inject(dT, np.zeros_like(dT[0]), tc, O, [(band.edge(c) + dpos[c], c)],
                                 r, tg, C, args.eta), [c, 189])
-            snr[c] = max(at(S, c, args.d) for S in maps.values())
+            snr[c] = max(at(S, c, dpos[c]) for S in maps.values())
             h1s.append(max(at(S, 189, 12) for S in maps.values()))
         h1 = float(np.mean(h1s))
         print(f"  ell={ell:4}: " + " ".join(f"col{c} {v:+5.1f}" for c, v in snr.items())
               + f" | mean {np.mean(list(snr.values())):+.1f} | hole1 {h1:+.1f}", flush=True)
         if sink:
-            sink.write(json.dumps({"session": name, "method": args.method, "alpha": args.alpha, "eta": args.eta, "ell": ell,
+            sink.write(json.dumps({"session": name, "method": args.method, "mask_pins": args.mask_pins, "alpha": args.alpha, "eta": args.eta, "ell": ell,
                                    "snr": snr, "baseline": base_snr, "hole1": h1}) + "\n")
     if sink:
         sink.close()
