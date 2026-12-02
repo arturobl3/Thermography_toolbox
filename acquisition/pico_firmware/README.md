@@ -1,6 +1,6 @@
 # Pico relay firmware
 
-MicroPython firmware for the Raspberry Pi Pico that switches the halogen-lamp relay during a thermography recording. The host program `acquisition/camera/thermography.cpp` sends it one command over USB serial when heating should start.
+MicroPython firmware for the Raspberry Pi Pico that switches the halogen-lamp relay during a thermography recording. The host program `acquisition/camera/thermography.cpp` sends it one command over USB serial when heating should start, or keeps the lamps on with `thermography --lamp`.
 
 The Pico used to drive a dual filter-wheel system as well. That hardware is gone, and the firmware is now relay-only. The old code is in git history: commit `2df92c9`.
 
@@ -23,7 +23,7 @@ ping <frame_index> <duration_sec> <duration_sec>
 - `duration_sec` appears twice because `thermography.cpp` sends it twice; only the first value is used.
 - Durations must be between 1 and `MAX_HEATING_SEC` (300 s by default, set in `main.py`).
 - A malformed or out-of-range command gets the reply `error`, and the relay is left off.
-- Lines that don't start with `ping` are ignored.
+- Lines that don't start with `ping` or `lamp` are ignored.
 
 Example session:
 
@@ -34,6 +34,15 @@ pong          (after 5 s)
 ```
 
 The reply only comes **after** heating has finished, so the host must wait at least `duration_sec` seconds before giving up.
+
+```
+lamp on
+lamp off
+```
+
+- `lamp on` switches the relay on and replies `lamp_on`; `lamp off` switches it off and replies `lamp_off`. Anything else after `lamp` gets `error`.
+- `lamp on` is a **keepalive**: if it isn't repeated within `LAMP_KEEPALIVE_MS` (3 s), the Pico switches the relay off by itself and prints `[INFO] No keepalive from the host; lamp off`. A crashed host program or a pulled cable can't leave the lamps on.
+- `thermography --lamp` sends `lamp on` every second until Ctrl+C, then `lamp off`.
 
 ## Serial port
 
@@ -72,4 +81,5 @@ The VS Code MicroPico extension is configured through `.micropico` and `.vscode/
   - Check that nothing else holds the port open: a stray `mpremote`, a Thonny session, or a second host program.
   - Check that `main.py` was actually uploaded and the board was reset after the upload.
 - **`error` reply:** the duration is out of range, or the command doesn't have exactly four fields.
+- **`thermography --lamp` says the Pico did not confirm `lamp on`:** the Pico runs firmware older than `--lamp`. Upload `main.py` again.
 - **Relay doesn't click:** check the relay's supply and the GPIO15 wiring. Test it from the REPL with `from machine import Pin; Pin(15, Pin.OUT).on()`.

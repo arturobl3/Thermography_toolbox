@@ -26,6 +26,12 @@ The eBUS runtime needs its environment set in every shell that runs the camera p
 source /opt/pleora/ebus_sdk/Ubuntu-22.04-x86_64/bin/set_puregev_env.sh
 ```
 
+The Pico's serial port belongs to the `dialout` group. Without it, `thermography` stops with `Cannot open ...: Permission denied` before recording anything, and `mpremote` can't reach the Pico either. Add your user once, then log out and back in:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
 `preview` also needs OpenCV (`sudo apt install libopencv-dev`). Without it, CMake skips `preview` and builds `thermography` only.
 
 The API reference is at `vendor/wic_sdk/documentation/index.html`.
@@ -49,6 +55,8 @@ See [pico_firmware/README.md](pico_firmware/README.md#uploading-the-firmware).
 ```
 
 `preview` sets the camera up the same way as `thermography`: license calibration, range, lens, manual NUC and one flat-field correction at startup (the shutter closes for about 5 s). The image is scaled to the temperature span of the scene, ignoring the hottest and coldest 0.5 % of pixels.
+
+To check the sample with the lamps on (for example for specular reflections), run `./build/thermography --lamp` in a second terminal while `preview` runs. It keeps the lamps on until you press Ctrl+C and doesn't use the camera. If the program stops any other way, the Pico switches the lamps off within 3 s by itself.
 
 To focus, turn the lens until the edges of the sample light up in green (**focus peaking**) and the **sharpness** number at the top is at its maximum. The number turns green when it is within 2 % of the best value seen so far.
 
@@ -77,7 +85,7 @@ Sharpness is the RMS temperature gradient of the whole frame in mK/px. Compare i
 | `--range low\|high` | `low` (−25…120 °C) | Set once per session; never switch range mid-session |
 | `--nuc manual\|auto` | `manual` | `manual`: one flat-field correction (shutter closed ~5 s) before recording, shutter open throughout. `auto`: the camera may close the shutter mid-recording |
 
-`heating_duration_sec = 0` records without heating. A session name that already exists is refused, so nothing gets overwritten.
+`heating_duration_sec = 0` records without heating. When heating is requested, the program opens the Pico link first and stops before touching the camera if it can't (wrong port, Pico unplugged, or no `dialout` permission), so a session is never recorded without its heating by accident. A session name that already exists is refused, so nothing gets overwritten.
 
 The camera keeps recording while the lamps are on: the program sends the heating command and checks for the Pico's reply on every frame instead of waiting for it.
 

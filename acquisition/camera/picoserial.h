@@ -41,7 +41,13 @@ public:
         const char* port = picoSerialPort();
         fd = ::open(port, O_RDWR | O_NOCTTY | O_NONBLOCK);
         if (fd < 0) {
-            std::cerr << "[ERROR] Cannot open " << port << ": " << std::strerror(errno) << "\n";
+            const int err = errno;
+            std::cerr << "[ERROR] Cannot open " << port << ": " << std::strerror(err) << "\n";
+            if (err == EACCES) {
+                std::cerr << "[ERROR] This shell is not in the 'dialout' group. Run once: "
+                             "sudo usermod -aG dialout $USER, then log out and back in "
+                             "(or run 'newgrp dialout' in this terminal). Check with 'id'.\n";
+            }
             return false;
         }
         ::ioctl(fd, TIOCEXCL);
@@ -110,6 +116,17 @@ public:
         if (received_.find("pong") != std::string::npos) return Reply::Pong;
         if (received_.find("error") != std::string::npos) return Reply::Error;
         return Reply::Pending;
+    }
+
+    // Polls until `token` has arrived since the last send(), or the timeout passes.
+    bool waitFor(const std::string& token, std::chrono::milliseconds timeout) {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        while (true) {
+            poll();
+            if (received_.find(token) != std::string::npos) return true;
+            if (std::chrono::steady_clock::now() >= deadline) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
     }
 
     // Everything the Pico sent since the last send(), for error messages.

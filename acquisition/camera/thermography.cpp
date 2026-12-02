@@ -7,6 +7,9 @@
 //   temperature/<n>.bin  float32 degrees C
 //   frames.csv           frame, time_s, sensor_temp_c, lamp_on (one row per frame)
 //   session.txt          camera settings and run summary
+//
+// `thermography --lamp` only switches the lamps on (no camera, no recording)
+// until Ctrl+C, e.g. to check for reflections in `preview`.
 
 #include <wic/calibrationdata.h>
 #include <wic/camerafinder.h>
@@ -18,6 +21,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
@@ -54,12 +58,18 @@ struct Options {
     std::string dataDir = DATA_DIR;
     std::string rangeName = "low";
     std::string nucMode = "manual";
+    bool lampMode = false;  // --lamp: lamps on until Ctrl+C, nothing recorded
 };
 
 void printUsage(const char* prog) {
     std::cerr
         << "Usage: " << prog
         << " <frame_count> <session_name> <heating_start_frame> <heating_duration_sec> [options]\n"
+        << "       " << prog << " --lamp\n"
+        << "\n"
+        << "--lamp switches the lamps on until Ctrl+C, without using the camera, e.g. to\n"
+        << "check for reflections in preview. If this program stops without switching\n"
+        << "them off, the Pico does so within 3 s.\n"
         << "\n"
         << "Options:\n"
         << "  --license <file>    WIC license (.wlic). Default:\n"
@@ -89,6 +99,10 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--help" || arg == "-h") return false;
+        if (arg == "--lamp") {
+            opt.lampMode = true;
+            continue;
+        }
         if (arg == "--license" || arg == "--data-dir" || arg == "--range" || arg == "--nuc") {
             if (i + 1 >= argc) {
                 std::cerr << "[ERROR] " << arg << " needs a value\n";
@@ -107,6 +121,13 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
         }
     }
 
+    if (opt.lampMode) {
+        if (!positional.empty()) {
+            std::cerr << "[ERROR] --lamp takes no other arguments\n";
+            return false;
+        }
+        return true;
+    }
     if (positional.size() != 4) return false;
     opt.sessionName = positional[1];
     if (!parseInt(positional[0], opt.frameCount) || opt.frameCount <= 0 ||
@@ -160,6 +181,68 @@ bool writeBinary(const fs::path& path, const void* data, size_t bytes) {
 
 enum class Heating { NotRequested, Waiting, On, Done, Failed };
 
+volatile std::sig_atomic_t stopRequested = 0;
+void requestStop(int) { stopRequested = 1; }
+
+// --lamp: keep the lamps on until Ctrl+C. The Pico switches them off by itself
+// if "lamp on" isn't repeated within 3 s, so this sends it every second.
+int runLampMode() {
+    constexpr auto kKeepaliveInterval = std::chrono::seconds(1);
+    constexpr auto kReplyTimeout = std::chrono::milliseconds(1000);
+    constexpr auto kPicoLostAfter = std::chrono::seconds(3);  // the Pico's own keepalive limit
+
+    PicoLink pico;
+    if (!pico.open()) {
+        std::cerr << "[ERROR] No Pico on " << picoSerialPort() << ".\n";
+        return 7;
+    }
+    std::signal(SIGINT, requestStop);
+    std::signal(SIGTERM, requestStop);
+    std::signal(SIGHUP, requestStop);
+
+    if (!pico.send("lamp on") || !pico.waitFor("lamp_on", std::chrono::seconds(2))) {
+        std::cerr << "[ERROR] The Pico did not confirm 'lamp on' (got: \"" << pico.received()
+                  << "\"). Its firmware may predate --lamp: upload "
+                     "acquisition/pico_firmware/main.py.\n";
+        (void)pico.send("lamp off");
+        return 7;
+    }
+    const auto start = Clock::now();
+    auto lastConfirmed = start;
+    std::cout << "[INFO] Lamps ON. Press Ctrl+C to switch them off." << std::endl;
+
+    int exitCode = 0;
+    while (!stopRequested) {
+        const auto next = Clock::now() + kKeepaliveInterval;
+        while (!stopRequested && Clock::now() < next) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        if (stopRequested) break;
+
+        const auto now = Clock::now();
+        if (pico.send("lamp on") && pico.waitFor("lamp_on", kReplyTimeout)) {
+            lastConfirmed = Clock::now();
+        } else if (now - lastConfirmed > kPicoLostAfter) {
+            std::cerr << "\n[ERROR] The Pico stopped answering; it has switched the lamps off.\n";
+            exitCode = 7;
+            break;
+        }
+        const auto onSec =
+            std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - start).count();
+        std::cout << "\r[INFO] Lamps on for " << onSec / 60 << ":" << std::setw(2)
+                  << std::setfill('0') << onSec % 60 << std::setfill(' ') << std::flush;
+    }
+
+    if (pico.send("lamp off") && pico.waitFor("lamp_off", std::chrono::seconds(2))) {
+        std::cout << "\n[INFO] Lamps OFF." << std::endl;
+    } else {
+        std::cerr << "\n[WARN] No confirmation of 'lamp off'; the Pico switches the lamps off "
+                     "within 3 s anyway. Check them.\n";
+        if (exitCode == 0) exitCode = 7;
+    }
+    return exitCode;
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -168,6 +251,7 @@ int main(int argc, char* argv[]) {
         printUsage(argv[0]);
         return 1;
     }
+    if (opt.lampMode) return runLampMode();
     const bool heatingRequested =
         opt.heatingDurationSec > 0 && opt.heatingStartFrame < opt.frameCount;
 
@@ -176,6 +260,21 @@ int main(int argc, char* argv[]) {
     if (fs::exists(rootDir) && !fs::is_empty(rootDir)) {
         std::cerr << "[ERROR] " << rootDir << " already exists; choose another session name.\n";
         return 5;
+    }
+
+    // --- Pico link, opened first: if heating was requested but the Pico can't be
+    // reached, stop now instead of recording a session without heating ---
+    PicoLink pico;
+    Heating heating = Heating::NotRequested;
+    if (heatingRequested) {
+        if (!pico.open()) {
+            std::cerr << "[ERROR] No Pico on " << picoSerialPort()
+                      << "; nothing recorded. Use heating_duration_sec = 0 to record without "
+                         "heating.\n";
+            return 7;
+        }
+        heating = Heating::Waiting;
+        std::cout << "[INFO] Pico link open on " << picoSerialPort() << "\n";
     }
 
     // --- Connect with the license, so calibrateRawInplace actually calibrates ---
@@ -269,17 +368,6 @@ int main(int argc, char* argv[]) {
     std::ofstream framesCsv(rootDir / "frames.csv");
     framesCsv << "frame,time_s,sensor_temp_c,lamp_on\n";
 
-    // --- Pico link, opened before capture so its open never lands mid-recording ---
-    PicoLink pico;
-    Heating heating = Heating::NotRequested;
-    if (heatingRequested) {
-        if (pico.open()) {
-            heating = Heating::Waiting;
-        } else {
-            std::cerr << "[ERROR] No Pico on " << picoSerialPort() << "; heating will not run.\n";
-            heating = Heating::Failed;
-        }
-    }
     Clock::time_point heatingSentAt{};
     int lampOnFrame = -1, lampOffFrame = -1;
 
