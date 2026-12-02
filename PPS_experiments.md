@@ -211,7 +211,12 @@ limit by ~0.5 mm, not to the 3–4 mm ligaments of the shallow holes.
 
 **Negative result, per missing hole.** (a) Excitation covered 1 s–290 s single heats,
 4–150 s trains and square waves up to 420 s total on-time (E1–E11), at the measured row,
-with the control passing in every one of them (+8.8 to +28.9). (b) The calibrated model
+with the control passing in every one of them (+8.8 to +28.9). The one setting the raised caps
+allow and that was not run is the maximum total on-time, 3 × 290 s with 60 s breaks (870 s).
+Not run on purpose: hole 1 already weakens from 240 s to 290 s (+11.7 → +6.9) and E10/E11 add
+nothing on the row, because more energy raises ΔT but not the relative contrast. It would also
+take the sample from ~52 °C real at the end of E10 (camera 42.4 °C, ROI median) to an estimated
+~65–70 °C, past the < 60 °C this setup has been kept under. (b) The calibrated model
 gives each hole a contrast that falls ~2× per 0.5 mm of extra ligament, and the injections
 put the visibility limit at a ligament of ~1.4–1.7 mm, while hole 1 itself sits at 0.5–1.5 mm.
 With five holes of increasing depth in a 5.5 mm wall, holes 2–5 have more material over
