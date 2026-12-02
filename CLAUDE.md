@@ -36,7 +36,7 @@ uv run mpremote connect "$PICO_PORT" fs cp main.py :main.py && uv run mpremote c
 - `PICO_PORT` / `PICO_SERIAL_PORT` default to `/dev/serial/by-id/usb-MicroPython_Board_in_FS_mode_e6614104034a962a-if00`. Use the by-id path: when an ODrive is connected it takes `ttyACM0`.
 - OpenCV is optional. Without it CMake skips `preview` and still builds `thermography`.
 - The default license path and data folder are compiled in from `CMakeLists.txt` (`WIC_LICENSE_PATH`, `DATA_DIR`), so rebuild after moving the repo.
-- There are no automated tests. To check the serial logic without hardware, run a fake Pico on a pseudo-terminal: execute `handle()` from `main.py` with a stub `machine` module, and point `PICO_SERIAL_PORT` at the pty.
+- There are no automated tests apart from `python3 acquisition/pico_firmware/test_limits.py`, which checks the firmware's lamp limits against a simulated clock. To check the serial logic end to end without hardware, run a fake Pico on a pseudo-terminal: execute `handle()` from `main.py` with a stub `machine` module, and point `PICO_SERIAL_PORT` at the pty.
 
 ## Camera facts that matter
 
