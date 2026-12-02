@@ -8,8 +8,9 @@
 //   frames.csv           frame, time_s, sensor_temp_c, lamp_on (one row per frame)
 //   session.txt          camera settings and run summary
 //
-// `thermography --lamp` only switches the lamps on (no camera, no recording)
-// until Ctrl+C, e.g. to check for reflections in `preview`.
+// `thermography --lamp-cont` and `--lamp-flash` drive the lamps only (no camera, no
+// recording) until Ctrl+C, to position the lamps and check for reflections in `preview`.
+// Flashing heats the lamps and the sample far less than continuous light.
 
 #include <wic/calibrationdata.h>
 #include <wic/camerafinder.h>
@@ -48,6 +49,14 @@ namespace {
 constexpr int kSensorTempRefreshFrames = 15;  // re-read sensor temperature this often
 constexpr int kMaxHeatingSec = 300;           // MAX_HEATING_SEC in pico_firmware/main.py
 constexpr int kPongGraceSec = 5;              // extra wait for "pong" after heating should end
+constexpr auto kLampReplyTimeout = std::chrono::milliseconds(1000);  // reply to lamp on/off
+constexpr auto kLampKeepalive = std::chrono::seconds(1);    // --lamp-cont: repeat "lamp on" this often
+constexpr auto kPicoLostAfter = std::chrono::seconds(3);    // the Pico's own keepalive limit
+constexpr auto kFlashPeriod = std::chrono::seconds(1);      // --lamp-flash: one flash per second
+constexpr auto kFlashOn = std::chrono::milliseconds(200);   // ... with the lamps on for 200 ms
+
+// Lamps without a recording: --lamp-cont, --lamp-flash, or neither.
+enum class LampMode { Off, Continuous, Flash };
 
 struct Options {
     int frameCount = 0;
@@ -58,18 +67,20 @@ struct Options {
     std::string dataDir = DATA_DIR;
     std::string rangeName = "low";
     std::string nucMode = "manual";
-    bool lampMode = false;  // --lamp: lamps on until Ctrl+C, nothing recorded
+    LampMode lampMode = LampMode::Off;  // --lamp-cont / --lamp-flash: lamps only, nothing recorded
 };
 
 void printUsage(const char* prog) {
     std::cerr
         << "Usage: " << prog
         << " <frame_count> <session_name> <heating_start_frame> <heating_duration_sec> [options]\n"
-        << "       " << prog << " --lamp\n"
+        << "       " << prog << " --lamp-cont | --lamp-flash\n"
         << "\n"
-        << "--lamp switches the lamps on until Ctrl+C, without using the camera, e.g. to\n"
-        << "check for reflections in preview. If this program stops without switching\n"
-        << "them off, the Pico does so within 3 s.\n"
+        << "--lamp-cont lights the lamps continuously until Ctrl+C; --lamp-flash flashes them\n"
+        << "at 1 Hz (200 ms on, 800 ms off). Neither uses the camera: use them to position the\n"
+        << "lamps and to check for reflections in preview. Flashing heats the lamps and the\n"
+        << "sample much less than --lamp-cont. If this program stops without switching them\n"
+        << "off, the Pico does so within 3 s.\n"
         << "\n"
         << "Options:\n"
         << "  --license <file>    WIC license (.wlic). Default:\n"
@@ -99,8 +110,12 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--help" || arg == "-h") return false;
-        if (arg == "--lamp") {
-            opt.lampMode = true;
+        if (arg == "--lamp-cont" || arg == "--lamp-flash") {
+            if (opt.lampMode != LampMode::Off) {
+                std::cerr << "[ERROR] --lamp-cont and --lamp-flash are exclusive\n";
+                return false;
+            }
+            opt.lampMode = (arg == "--lamp-cont") ? LampMode::Continuous : LampMode::Flash;
             continue;
         }
         if (arg == "--license" || arg == "--data-dir" || arg == "--range" || arg == "--nuc") {
@@ -121,9 +136,9 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
         }
     }
 
-    if (opt.lampMode) {
+    if (opt.lampMode != LampMode::Off) {
         if (!positional.empty()) {
-            std::cerr << "[ERROR] --lamp takes no other arguments\n";
+            std::cerr << "[ERROR] --lamp-cont and --lamp-flash take no other arguments\n";
             return false;
         }
         return true;
@@ -184,13 +199,26 @@ enum class Heating { NotRequested, Waiting, On, Done, Failed };
 volatile std::sig_atomic_t stopRequested = 0;
 void requestStop(int) { stopRequested = 1; }
 
-// --lamp: keep the lamps on until Ctrl+C. The Pico switches them off by itself
-// if "lamp on" isn't repeated within 3 s, so this sends it every second.
-int runLampMode() {
-    constexpr auto kKeepaliveInterval = std::chrono::seconds(1);
-    constexpr auto kReplyTimeout = std::chrono::milliseconds(1000);
-    constexpr auto kPicoLostAfter = std::chrono::seconds(3);  // the Pico's own keepalive limit
+// Sleeps in slices so Ctrl+C acts promptly; false once a stop was requested.
+bool sleepFor(std::chrono::milliseconds ms) {
+    const auto deadline = Clock::now() + ms;
+    while (Clock::now() < deadline) {
+        if (stopRequested) return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    return !stopRequested;
+}
 
+// Sends one lamp command and waits for the reply it promises ("lamp on" -> "lamp_on").
+bool sendLamp(PicoLink& pico, const std::string& command, const std::string& token) {
+    return pico.send(command) && pico.waitFor(token, kLampReplyTimeout);
+}
+
+// --lamp-cont: lamps on until Ctrl+C. --lamp-flash: a short flash every second, which heats
+// the lamps and the sample far less while the sample is being positioned. Both check the reply
+// to every command, so a Pico link that dies is reported instead of leaving the lamps in an
+// unknown state; the firmware's keepalive switches the relay off by itself either way.
+int runLampMode(LampMode mode) {
     PicoLink pico;
     if (!pico.open()) {
         std::cerr << "[ERROR] No Pico on " << picoSerialPort() << ".\n";
@@ -200,45 +228,69 @@ int runLampMode() {
     std::signal(SIGTERM, requestStop);
     std::signal(SIGHUP, requestStop);
 
-    if (!pico.send("lamp on") || !pico.waitFor("lamp_on", std::chrono::seconds(2))) {
+    if (!sendLamp(pico, "lamp on", "lamp_on")) {
         std::cerr << "[ERROR] The Pico did not confirm 'lamp on' (got: \"" << pico.received()
-                  << "\"). Its firmware may predate --lamp: upload "
+                  << "\"). Its firmware may predate --lamp-cont: upload "
                      "acquisition/pico_firmware/main.py.\n";
         (void)pico.send("lamp off");
         return 7;
     }
     const auto start = Clock::now();
     auto lastConfirmed = start;
-    std::cout << "[INFO] Lamps ON. Press Ctrl+C to switch them off." << std::endl;
+    bool lampsOn = true;  // the last relay state the Pico confirmed
+    int flashes = 1;      // the "lamp on" above
+    std::cout << (mode == LampMode::Flash
+                      ? "[INFO] Flashing the lamps at 1 Hz. Press Ctrl+C to stop."
+                      : "[INFO] Lamps ON. Press Ctrl+C to switch them off.")
+              << std::endl;
 
     int exitCode = 0;
-    while (!stopRequested) {
-        const auto next = Clock::now() + kKeepaliveInterval;
-        while (!stopRequested && Clock::now() < next) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        }
-        if (stopRequested) break;
-
-        const auto now = Clock::now();
-        if (pico.send("lamp on") && pico.waitFor("lamp_on", kReplyTimeout)) {
+    while (true) {
+        if (mode == LampMode::Flash) {
+            if (!sleepFor(kFlashOn)) break;
+            if (!sendLamp(pico, "lamp off", "lamp_off")) {
+                std::cerr << "\n[ERROR] The Pico did not confirm 'lamp off'.\n";
+                exitCode = 7;
+                break;
+            }
+            lampsOn = false;
+            if (!sleepFor(kFlashPeriod - kFlashOn)) break;
+            if (!sendLamp(pico, "lamp on", "lamp_on")) {
+                std::cerr << "\n[ERROR] The Pico did not confirm 'lamp on'.\n";
+                exitCode = 7;
+                break;
+            }
             lastConfirmed = Clock::now();
-        } else if (now - lastConfirmed > kPicoLostAfter) {
-            std::cerr << "\n[ERROR] The Pico stopped answering; it has switched the lamps off.\n";
-            exitCode = 7;
-            break;
+            lampsOn = true;
+            std::cout << "\r[INFO] Flash " << ++flashes << "        " << std::flush;
+        } else {
+            if (!sleepFor(kLampKeepalive)) break;
+            if (sendLamp(pico, "lamp on", "lamp_on")) {
+                lastConfirmed = Clock::now();
+            } else if (Clock::now() - lastConfirmed > kPicoLostAfter) {
+                std::cerr << "\n[ERROR] The Pico stopped answering; it has switched the lamps off.\n";
+                exitCode = 7;
+                break;
+            }
+            const auto onSec =
+                std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - start).count();
+            std::cout << "\r[INFO] Lamps on for " << onSec / 60 << ":" << std::setw(2)
+                      << std::setfill('0') << onSec % 60 << std::setfill(' ') << std::flush;
         }
-        const auto onSec =
-            std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - start).count();
-        std::cout << "\r[INFO] Lamps on for " << onSec / 60 << ":" << std::setw(2)
-                  << std::setfill('0') << onSec % 60 << std::setfill(' ') << std::flush;
     }
 
-    if (pico.send("lamp off") && pico.waitFor("lamp_off", std::chrono::seconds(2))) {
-        std::cout << "\n[INFO] Lamps OFF." << std::endl;
+    // Ctrl+C during a flash's on phase leaves the relay on, so this switches it off too.
+    if (lampsOn) {
+        if (sendLamp(pico, "lamp off", "lamp_off")) {
+            std::cout << "\n[INFO] Lamps OFF." << std::endl;
+        } else {
+            std::cerr << "\n[WARN] No confirmation of 'lamp off'; the Pico switches the lamps off "
+                         "within 3 s anyway. Check them.\n";
+            if (exitCode == 0) exitCode = 7;
+        }
     } else {
-        std::cerr << "\n[WARN] No confirmation of 'lamp off'; the Pico switches the lamps off "
-                     "within 3 s anyway. Check them.\n";
-        if (exitCode == 0) exitCode = 7;
+        std::cout << "\n[INFO] Stopped after " << flashes << " flashes; the lamps are off."
+                  << std::endl;
     }
     return exitCode;
 }
@@ -251,7 +303,7 @@ int main(int argc, char* argv[]) {
         printUsage(argv[0]);
         return 1;
     }
-    if (opt.lampMode) return runLampMode();
+    if (opt.lampMode != LampMode::Off) return runLampMode(opt.lampMode);
     const bool heatingRequested =
         opt.heatingDurationSec > 0 && opt.heatingStartFrame < opt.frameCount;
 

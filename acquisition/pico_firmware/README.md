@@ -1,6 +1,6 @@
 # Pico relay firmware
 
-MicroPython firmware for the Raspberry Pi Pico that switches the halogen-lamp relay during a thermography recording. The host program `acquisition/camera/thermography.cpp` sends it one command over USB serial when heating should start, or keeps the lamps on with `thermography --lamp`.
+MicroPython firmware for the Raspberry Pi Pico that switches the halogen-lamp relay during a thermography recording. The host program `acquisition/camera/thermography.cpp` sends it one command over USB serial when heating should start, or drives the lamps for positioning with `thermography --lamp-cont` / `--lamp-flash`.
 
 The Pico used to drive a dual filter-wheel system as well. That hardware is gone, and the firmware is now relay-only. The old code is in git history: commit `2df92c9`.
 
@@ -42,7 +42,8 @@ lamp off
 
 - `lamp on` switches the relay on and replies `lamp_on`; `lamp off` switches it off and replies `lamp_off`. Anything else after `lamp` gets `error`.
 - `lamp on` is a **keepalive**: if it isn't repeated within `LAMP_KEEPALIVE_MS` (3 s), the Pico switches the relay off by itself and prints `[INFO] No keepalive from the host; lamp off`. A crashed host program or a pulled cable can't leave the lamps on.
-- `thermography --lamp` sends `lamp on` every second until Ctrl+C, then `lamp off`.
+- `thermography --lamp-cont` sends `lamp on` every second until Ctrl+C, then `lamp off`.
+- `thermography --lamp-flash` flashes the lamps at 1 Hz: `lamp on`, 200 ms, `lamp off`, 800 ms, until Ctrl+C. The short pulses heat the lamps and the sample much less, and every `lamp on` refreshes the keepalive deadline, so a host that dies leaves the relay off within 3 s.
 
 ## Serial port
 
@@ -81,5 +82,5 @@ The VS Code MicroPico extension is configured through `.micropico` and `.vscode/
   - Check that nothing else holds the port open: a stray `mpremote`, a Thonny session, or a second host program.
   - Check that `main.py` was actually uploaded and the board was reset after the upload.
 - **`error` reply:** the duration is out of range, or the command doesn't have exactly four fields.
-- **`thermography --lamp` says the Pico did not confirm `lamp on`:** the Pico runs firmware older than `--lamp`. Upload `main.py` again.
+- **`thermography --lamp-cont` / `--lamp-flash` says the Pico did not confirm `lamp on`:** the Pico runs firmware older than these options. Upload `main.py` again.
 - **Relay doesn't click:** check the relay's supply and the GPIO15 wiring. Test it from the REPL with `from machine import Pin; Pin(15, Pin.OUT).on()`.

@@ -13,10 +13,10 @@ is used.
     lamp on      relay on, reply "lamp_on"
     lamp off     relay off, reply "lamp_off"
 
-For checking the setup with the lamps on (thermography --lamp). "lamp on" is
-a keepalive: the host repeats it every second, and if no "lamp on" arrives
-for LAMP_KEEPALIVE_MS the relay switches off by itself, so a crashed host
-or a pulled cable never leaves the lamps on.
+Positioning the lamps and checking the setup (thermography --lamp-cont, and
+--lamp-flash for 1 Hz flashes). "lamp on" is a keepalive: the host repeats it
+often, and if no "lamp on" arrives for LAMP_KEEPALIVE_MS the relay switches off
+by itself, so a crashed host or a pulled cable never leaves the lamps on.
 """
 
 import select

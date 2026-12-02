@@ -12,7 +12,7 @@ The goal is a single repo for the lab's pulse-thermography work. It is a fork (`
   - `camera/preview.cpp`: live view for framing and focusing, with focus peaking and a sharpness score (needs OpenCV). Uses the same license, range and NUC setup as `thermography`.
   - `camera/wicsetup.h`: code shared by both programs (`kLens`, `runFlatField`).
   - `camera/picoserial.h`: the USB serial link to the Pico (`send()` + `poll()`, which never block).
-  - `pico_firmware/main.py`: MicroPython relay firmware. Protocol: `ping <frame> <dur> <dur>` → relay on for `dur` s → `pong`; bad commands get `error`; `MAX_HEATING_SEC = 300`. `lamp on` / `lamp off` → `lamp_on` / `lamp_off`; `lamp on` is a keepalive: without a repeat within 3 s the Pico switches the relay off itself. `thermography --lamp` uses it to keep the lamps on until Ctrl+C (no camera).
+  - `pico_firmware/main.py`: MicroPython relay firmware. Protocol: `ping <frame> <dur> <dur>` → relay on for `dur` s → `pong`; bad commands get `error`; `MAX_HEATING_SEC = 300`. `lamp on` / `lamp off` → `lamp_on` / `lamp_off`; `lamp on` is a keepalive: without a repeat within 3 s the Pico switches the relay off itself. `thermography --lamp-cont` keeps the lamps on and `--lamp-flash` flashes them at 1 Hz, both until Ctrl+C (no camera).
 - **`vendor/wic_sdk/`**: Workswell WIC SDK 3.1 (installer zip with `.deb`s, Doxygen API docs at `documentation/index.html`, examples, manuals) and the camera license file. Committed on purpose. Don't edit.
 
 **Where the two parts meet:** a session folder `data/<session>/{raw,calibrated,temperature}/<n>.bin`, plus `frames.csv` and `session.txt`. `data/` is in the repo root and is gitignored. The default is compiled in from `CMakeLists.txt` (`DATA_DIR`), and `--data-dir` overrides it. The `.bin` files are read by `thermograms.loadfrombinfiles(dir, dtype)`: use `uint16` for raw and calibrated, `float32` for temperature. Pass an absolute path, because the loader doesn't expand `~`.
@@ -50,7 +50,7 @@ The detailed reference is `Docs/camera_control.md` in `arturobl3/thermal_bandpas
 ## Status and open work (as of 2026-11-18)
 
 1. **The new `thermography.cpp` has not been run on the camera yet.** It compiles cleanly, and the heating logic passed against a simulated Pico. Checklist on the acquisition PC:
-   - ~~Upload the relay-only `main.py` to the Pico.~~ Done 2026-11-19; it answers `error` to `ping 0 0 0` and switches the lamps for `ping 0 1 1`. The version with `lamp on/off` was uploaded and tested 2026-11-20.
+   - ~~Upload the relay-only `main.py` to the Pico.~~ Done 2026-11-19; it answers `error` to `ping 0 0 0` and switches the lamps for `ping 0 1 1`. The version with `lamp on/off` was uploaded and tested 2026-11-20, and `thermography --lamp-cont` / `--lamp-flash` were checked on the lamps on 2026-12-02.
    - ~~Build.~~ Done 2026-11-19.
    - Run `./build/thermography 60 test_noheat 0 0`. In `session.txt`, `measured_fps` should be about 30, and `cmp raw/30.bin calibrated/30.bin` must report a difference.
    - Run `./build/thermography 300 test_heat 60 3`. In `frames.csv`, `time_s` should have no gap and `lamp_on` should be 1 for about 90 rows.
@@ -63,4 +63,4 @@ The full filter-wheel and hyperspectral code (dual stepper motors, encoders, `hy
 
 ## Working with the user
 
-The user is improving their git skills. For git operations beyond staging, such as commits, branches, merges, pushes and remotes, give the commands with a one-line explanation of each and let them run them. Ask before deleting files that git can't restore.
+Commits and pushes: run them yourself — subject saying what changed, body saying why — and don't ask each time (2026-12-02). Branches, merges and remotes: still give the commands with a one-line explanation each and let the user run them. Ask before deleting files that git can't restore.
