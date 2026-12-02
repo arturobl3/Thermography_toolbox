@@ -48,6 +48,7 @@ namespace {
 
 constexpr int kSensorTempRefreshFrames = 15;  // re-read sensor temperature this often
 constexpr int kMaxHeatingSec = 300;           // MAX_HEATING_SEC in pico_firmware/main.py
+constexpr int kMaxPatternSpanSec = 900;       // MAX_PATTERN_SPAN_SEC in pico_firmware/main.py
 constexpr int kPongGraceSec = 5;              // extra wait for "pong" after heating should end
 constexpr auto kLampReplyTimeout = std::chrono::milliseconds(1000);  // reply to lamp on/off
 constexpr auto kLampKeepalive = std::chrono::seconds(1);    // --lamp-cont: repeat "lamp on" this often
@@ -101,7 +102,8 @@ void printUsage(const char* prog) {
         << "  --illum <spec>      Lamp pattern instead of the continuous pulse:\n"
         << "                        square:<period_s>:<duty_%>:<total_s>  e.g. square:8:50:240\n"
         << "                        train:<on_s>:<off_s>:<count>          e.g. train:30:30:8\n"
-        << "                      total lamp-on time is capped at 300 s (firmware MAX_HEATING_SEC).\n"
+        << "                      the Pico caps one command at 300 s of lamp-on time\n"
+        << "                      (MAX_HEATING_SEC) and a pattern at 900 s (MAX_PATTERN_SPAN_SEC).\n"
         << "                      The Pico runs the pattern itself and answers 'pong' when it ends;\n"
         << "                      lamp_on in frames.csv is the requested relay state at that frame.\n"
         << "  --fast <frames>     Save every frame up to this frame index (default: all frames).\n"
@@ -571,8 +573,14 @@ int main(int argc, char* argv[]) {
         }
         if (schedule.onTimeSec() > kMaxHeatingSec) {
             std::cerr << "[ERROR] --illum " << schedule.text << " lights the lamps for "
-                      << schedule.onTimeSec() << " s in total; the limit is " << kMaxHeatingSec
-                      << " s\n";
+                      << schedule.onTimeSec() << " s in total; the Pico caps one command at "
+                      << kMaxHeatingSec << " s (MAX_HEATING_SEC)\n";
+            return 1;
+        }
+        if (schedule.totalSec() > kMaxPatternSpanSec) {
+            std::cerr << "[ERROR] --illum " << schedule.text << " spans " << schedule.totalSec()
+                      << " s; the Pico caps a pattern at " << kMaxPatternSpanSec
+                      << " s (MAX_PATTERN_SPAN_SEC)\n";
             return 1;
         }
     } else {

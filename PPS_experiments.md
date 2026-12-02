@@ -141,6 +141,16 @@ rate, logslope, peak, lock-in at the modulation frequency (≈14–20 maps each,
 `data/figures/scores_*.jsonl`). **No cycle gives a single compact pass on the drilled
 row: 0/5 every time**, and no parameter choice changes that.
 
+The parameter sweep on the best cycle (`c06_lowsquare`, 30 fps modulated window, 28 maps:
+`pct` comps 1–5, `hos` skew/kurtosis/m5, `dmd` modes 0–3 at `truncation` 10 and 20, `tsr`
+order 2–4 × coef, `tsr_r2`, `peak`, `logslope`, `rate`, `contrast`, `lockin` at
+0.025/0.05/0.1/0.2 Hz — `data/figures/sweep_e7holes.jsonl`, 140 (map, hole) pairs) ends at
+**max |band SNR| = 2.45**, below rule 3's 2.5, and that maximum is on a row whose SNR is
+0.99. Its best rule-1/2 passes are `contrast:t0=0,t1=1500` at h2 (−3.48, peak 4.5 px off,
+band −1.48) and `lockin:freq=0.05,part=amp` at h4 (+3.09, 5.4 px off, band +1.23); on the
+same window and with the same noise estimate the control reaches band +3.13. Peaks again
+on row 195–196, cols 189–238.
+
 The controls behave as designed, which is what makes the negative believable:
 
 | cycle | control (large hole) | rule |
@@ -176,8 +186,16 @@ Next steps, by expected payoff:
 2. **Contact temperature during a long heat.** A thermocouple on the row gives the real
    surface ΔT: the camera's high percentiles saturate on reflector pixels, so ΔT is only
    trustworthy at the median.
-3. **More energy.** E4/E7 reach δ 3.9–5.5 mm; the deepest holes are 4.2 mm. Two 240 s
-   flashes (`train:240:240:2`, within `MAX_HEATING_SEC = 300`) put δ at 7.8 mm.
+3. **More energy — capped by the Pico.** E4/E7 reach δ 3.9–5.5 mm and the deepest holes
+   are 4.2 mm, but `MAX_HEATING_SEC = 300` caps the relay-on time of **one command** —
+   a continuous pulse and a whole pattern alike — and `MAX_PATTERN_SPAN_SEC = 900` caps
+   the span, so 480 s of on-time is unavailable: `train:240:240:2` was rejected by the
+   firmware (that attempt is `data/c08_train2`, 1127 frames recorded with no heating).
+   The deepest cycle the firmware allows is 300 s of on-time in ≤ 900 s, which is E9
+   `train:150:150:2` (δ 6.2 mm). Going past that means raising the two firmware
+   constants and re-uploading `main.py` — a lamp-duty decision, not an analysis one.
+   `thermography` now mirrors both caps, so an over-long pattern fails before the camera
+   is opened instead of wasting a recording.
 4. **Emissivity.** The copper-tape edges and lamp reflections dominate every map
    background; a matte coating would remove the structure the plane fit has to survive.
 
@@ -262,9 +280,10 @@ cycle's DN level.
 | E3 | `c02_cont60` | `cont:60` | 60 s | 60 s | 600 s, 30 fps to frame 2100 then 3 fps | 2.8 mm diffusion |
 | E4 | `c03_cont240` | `cont:240` | 240 s | 240 s | 1200 s, 30 fps to frame 7500 then 3 fps | 5.5 mm = full wall |
 | E5 | `c04_square` | `square:8:50:480` | 240 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | same energy as E4, modulated at 0.125 Hz → lock-in. **Recorded 15:32, scored (E5 row above): 0/5** |
-| E6 | `c05_train` | `train:60:60:4` | 240 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | four 60 s flashes, lower peak temperature than E4. **Recording from 15:48** |
+| E6 | `c05_train` | `train:60:60:4` | 240 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | four 60 s flashes, lower peak temperature than E4. **Recorded 15:48, scored (E6 row): 0/5, control −4.00 compact** |
 | E7 | `c06_lowsquare` | `square:20:25:480` | 120 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | long, low-power: 5 s flashes at 0.05 Hz. **Recorded 16:07, scored (E7 row): 0/5, control +5.78 compact** |
 | E8 | `c07_cont10` | `cont:10` | 10 s | 10 s | 300 s, 30 fps to frame 900 then 3 fps | short intense: shallow band only. **Recorded 16:23, scored (E8 row): 0/5, control −2.99** |
+| E9 | `c09_train150` | `train:150:150:2` | 300 s | 600 s | 1200 s, 30 fps to frame 2100 then 3 fps | the deepest the Pico allows: 300 s of relay-on time in one command (`MAX_HEATING_SEC`), span under `MAX_PATTERN_SPAN_SEC = 900` → δ 6.2 mm. **Recording from 16:52** |
 
 Diffusion depth for a continuous pulse of `t` s is δ ≈ sqrt(4·0.1·t/π) mm. The lock-in
 map for E5 is `lockin:freq=0.125,part=phase` over the 30 fps window (8.75 periods in
