@@ -108,7 +108,7 @@ def search(S, band, d_lo, d_hi, n=6, c_lo=180, c_hi=292):
         if not np.isfinite(R).any():
             break
         i, j = np.unravel_index(np.nanargmax(R), R.shape)
-        out.append((round(float(S[i0 + i, c_lo - band.c0 + j]), 1), c_lo + j, d_lo + i))
+        out.append((round(float(S[i0 + i, c_lo - band.c0 + j]), 1), int(c_lo + j), int(d_lo + i)))
         R[:, max(0, j - 8):j + 9] = np.nan
     return out
 
