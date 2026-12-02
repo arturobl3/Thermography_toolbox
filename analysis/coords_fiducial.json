@@ -1,13 +1,14 @@
 {
-  "comment": "fiducials: the surface defect the operator identified at ROI (200:300,150:300)+(y50,x40) = full (250,190)",
-  "defects": [
+  "comment": "SUPERSEDED 2026-12-02 (second pass). The first pass put a 'surface defect, not a hole' at full (250,190), read from the TSR coefficient-3 black spot at ROI pixel (50,40) of sequence_analysis.ipynb (ROI rows 200-300, cols 150-300). Two problems: the notebook's saved outputs come from an older mounting, so the position does not transfer to S3_hole_test_back/c01..c11; and the user pointed out one clearly visible defect, which is the large hole (the control), not a surface defect. No feature of the current mounting sits at (250,190). Use coords_reference.json (control and F) instead; the entry is kept only to record the correction.",
+  "defects": [],
+  "exclude": [],
+  "superseded": [
     {
       "id": "surf_defect",
       "row": 250,
       "col": 190,
       "radius": 6,
-      "note": "surface defect, not a hole"
+      "note": "first-pass label 'surface defect, not a hole': position from an older mounting, label unsupported"
     }
-  ],
-  "exclude": []
+  ]
 }

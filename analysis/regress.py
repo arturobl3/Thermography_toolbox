@@ -132,7 +132,7 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-def filtered_cube(band, valid, R, half: int = 20, exclude_cols=()):
+def filtered_cube(band, valid, R, half: int = 20, exclude_cols=(), exclude_radius: float = 8.0):
     """Disc-filtered, background-removed residual per bin and its per-bin noise
     (row-band sigma at the hole row, d = 12.5)."""
     Fs, noise = [], []
@@ -140,12 +140,12 @@ def filtered_cube(band, valid, R, half: int = 20, exclude_cols=()):
         F = B.disc_filter(B.along_residual(r, band, half, valid))
         F[~valid] = np.nan
         Fs.append(F)
-        noise.append(B.row_noise(F, band, 12.5, exclude_cols=exclude_cols))
+        noise.append(B.row_noise(F, band, 12.5, exclude_cols=exclude_cols, exclude_radius=exclude_radius))
     return np.stack(Fs), np.array(noise)
 
 
 def matched_maps(band, valid, tc, Fs, noise, template_at=(186, 44), scales=(1, 1.5, 2.25, 3.4, 5, 7.6, 11.4, 17),
-                 exclude_cols=()):
+                 exclude_cols=(), exclude_radius: float = 8.0):
     """Temporal matched filter: project each pixel's residual curve on the control's
     curve stretched in time by s (a void at depth z responds on a z^2/alpha time
     scale, so a deeper hole is the control's response delayed). Per-bin weights are
@@ -165,7 +165,7 @@ def matched_maps(band, valid, tc, Fs, noise, template_at=(186, 44), scales=(1, 1
         P[np.isnan(Fs).any(axis=0)] = np.nan
         S = np.full_like(P, np.nan)
         for k, dd in enumerate(band.ds):
-            sig = B.row_noise(P, band, dd, exclude_cols=exclude_cols)
+            sig = B.row_noise(P, band, dd, exclude_cols=exclude_cols, exclude_radius=exclude_radius)
             if np.isfinite(sig) and sig > 0:
                 S[k] = P[k] / sig
         out[s] = np.where(valid, S, np.nan)

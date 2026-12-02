@@ -201,5 +201,10 @@ def flux_shape(tg: np.ndarray, t_off: float, g: float, tau1: float, r: float, ta
 
 
 def convolve_step(S: np.ndarray, q: np.ndarray) -> np.ndarray:
+    """Response to the flux history q given the unit-step response S (same uniform grid).
+    S may be (n,) or (k, n); FFT convolution, so long records stay cheap."""
+    from scipy.signal import fftconvolve
     dq = np.diff(np.concatenate([[0.0], q]))
-    return np.convolve(dq, S)[: len(q)]
+    if S.ndim == 1:
+        return fftconvolve(dq, S)[: len(q)]
+    return fftconvolve(S, dq[None, :], axes=1)[:, : len(q)]

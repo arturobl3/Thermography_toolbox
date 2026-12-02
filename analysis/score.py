@@ -38,7 +38,8 @@ class Defect:
 
 def load_coords(path: str | Path) -> list[Defect]:
     data = json.loads(Path(path).read_text())
-    return [Defect(**item) for item in data["defects"]]
+    keys = {"id", "row", "col", "radius", "note"}  # coordinate files may carry more (band_d, detected)
+    return [Defect(**{k: v for k, v in item.items() if k in keys}) for item in data["defects"]]
 
 
 def load_exclusions(path: str | Path) -> list[tuple[int, int, float]]:

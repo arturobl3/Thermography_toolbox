@@ -1,20 +1,22 @@
 {
-  "comment": "Reference points in data/S3_hole_test_back. Large hole position from the operator 2026-12-02: (235,185). The blob at (261,222) is a surface defect, not a hole.",
+  "comment": "Reference features, full-frame pixels, same mounting (second pass 2026-12-02). The large hole is the control the user pointed out (the first pass credited it to 'the operator'; measured here). F was labelled a 'surface defect' in the first pass without evidence; its contrast is present from the first frames of heating and decays, which points to a surface (absorptivity/emissivity) feature, but this is not confirmed. SUPERSEDES control (235,185) and exclude (261,222).",
   "defects": [
     {
       "id": "large",
-      "row": 235,
-      "col": 185,
-      "radius": 6,
-      "note": "large hole, nearly through, same diameter as the 5-hole row (operator: 235,185)"
+      "row": 237,
+      "col": 186,
+      "radius": 5,
+      "band_d": 43,
+      "note": "large hole, nearly through: the control. Matched-filter SNR 8.8-28.9 in every session"
     }
   ],
   "exclude": [
     {
       "row": 261,
-      "col": 222,
+      "col": 224,
       "radius": 9,
-      "note": "surface defect (not a hole) seen in S3_hole_test_back"
+      "band_d": 66,
+      "note": "feature F, elongated, ~(259-262, 224): likely a surface feature (contrast from the first frames); not a row hole"
     }
   ]
 }

@@ -1,14 +1,40 @@
 {
-  "comment": "The 5 drilled holes at increasing depth, in full-frame pixels of the 640x512 frame, in data/S3_hole_test_back (2026-12-02). Operator: 'around row 200, spanning columns 180-250'; equal spacing across that span, each position read off the gridded map montages of analysis/overview.py and checked against the map extremum near it. The large hole (235,185) and the surface defect to exclude are in coords_reference.json.",
+  "comment": "Drilled 5-hole row of the PPS ring, full-frame pixels (640x512), mounting of S3_hole_test_back and c01..c11 (2026-12-02, second pass). Measured, not assumed: inner ring edge = quadratic fit of the maximum row gradient (analysis.band.fit_edge), the row lies d = 12.5 px (4 mm at 3.13 px/mm) below that curved edge. Only h1 is detected (PPS_experiments.md, second pass); h2..h5 positions are unknown: the row band is given instead, and no pins are invented for them. SUPERSEDES the first-pass pins (row 200, cols 180/198/215/233/250, 17 px pitch), which were never measured: row 200 is 6 px above the row at col 189 and on the ring edge (d ~ 3-6) at cols 233-250, and the 17 px pitch had no source.",
+  "edge_coef_row_of_col": [
+    -0.00158136589,
+    0.660957604,
+    125.604356
+  ],
+  "row_d_px": 12.5,
+  "row_band": {
+    "col_min": 189,
+    "col_max": 296,
+    "rows_at": {
+      "189": 206.5,
+      "210": 207.2,
+      "230": 206.5,
+      "250": 204.5,
+      "270": 201.3,
+      "295": 195.5
+    }
+  },
   "defects": [
-    {"id": "h1", "row": 200, "col": 180, "radius": 6, "note": "row of 5, shallowest of the increasing-depth series"},
-    {"id": "h2", "row": 200, "col": 198, "radius": 6, "note": "row of 5, depth 2"},
-    {"id": "h3", "row": 200, "col": 215, "radius": 6, "note": "row of 5, depth 3"},
-    {"id": "h4", "row": 200, "col": 233, "radius": 6, "note": "row of 5, depth 4"},
-    {"id": "h5", "row": 200, "col": 250, "radius": 6, "note": "row of 5, deepest"}
+    {
+      "id": "h1",
+      "row": 206,
+      "col": 189,
+      "radius": 5,
+      "band_d": 12,
+      "detected": true,
+      "note": "leftmost hole of the row, the only one detected: matched-filter SNR 5-12 in the long heats, 13.4 stacked over 7 heats; the most deeply drilled (smallest ligament, ~0.5-1.5 mm)"
+    }
   ],
   "exclude": [
-    {"row": 200, "col": 165, "radius": 8, "note": "stripe band left of the row"},
-    {"row": 200, "col": 268, "radius": 8, "note": "stripe band right of the row"}
+    {
+      "row": 199,
+      "col": 177,
+      "radius": 6,
+      "note": "copper-tape corner on the ring edge (band c 175-179, d 6-20): an artifact present in every map"
+    }
   ]
 }

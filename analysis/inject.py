@@ -46,7 +46,7 @@ def contrast_profile(ell: float, alpha: float, tg: np.ndarray, q: np.ndarray, H:
     """(radii mm, C(r, t) on tg) for the flux history q."""
     m = P.HoleModel(ell=ell, alpha=alpha, H_front=H, H_back=H, tip_deg=tip_deg)
     r, tgm, prof = m.profile_step(float(tg[-1]))
-    T = np.stack([P.convolve_step(row, q) for row in prof])
+    T = P.convolve_step(prof, q)
     far = T[-1]
     with np.errstate(divide="ignore", invalid="ignore"):
         C = np.where(far > 1e-9, T / far - 1.0, 0.0)
