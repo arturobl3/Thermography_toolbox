@@ -2,7 +2,7 @@
 
     .venv/bin/python -m analysis.report <session> [<session> ...]
         [--coords FILE] [--align-to SESSION] [--rot N] [--shift DY DX]
-        [--roi r0,r1,c0,c1] [--max-frames N] [--maps spec,spec,...] [--out FILE]
+        [--roi r0,r1,c0,c1] [--max-frames N] [--maps spec;spec;...] [--out FILE]
 
 Two windows are scored per session, because a long recording is sampled fast where it
 matters and slowly afterwards (--fast/--every):
@@ -85,10 +85,15 @@ def sampling(frames, fast_frames: int) -> tuple[float, float, int]:
     return dt_fast, dt_slow, first_slow
 
 
-def windows(frames, fast_frames: int, max_frames: int) -> dict[str, tuple[int, int]]:
-    """{name: (first row, one past last row)} of the saved stack."""
+def windows(frames, fast_frames: int, max_frames: int, forced: str = "") -> dict[str, tuple[int, int]]:
+    """{name: (first row, one past last row)} of the saved stack. `forced` = "LO,HI"
+    scores exactly those rows: a square-wave run needs the 30 fps rows, which are all
+    inside the modulation span, so the post-heating rule below would skip them."""
     dt_fast, dt_slow, first_slow = sampling(frames, fast_frames)
     n = len(frames)
+    if forced:
+        lo, hi = (int(x) for x in forced.split(","))
+        return {"mod": (max(0, lo), min(hi, n))}
     lamp = frames.loc[frames.lamp_on == 1, "frame"] if "lamp_on" in frames else None
     last_lamp = int(lamp.max()) if lamp is not None and len(lamp) else -1
     start = int(np.searchsorted(frames.frame.to_numpy(), last_lamp + 1, side="left")) if last_lamp >= 0 else 0
@@ -126,22 +131,27 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-frames", type=int, default=MAX_WINDOW)
     ap.add_argument("--min-band", type=float, default=2.5,
                     help="|SNR| the band-passed map needs for a pass to count as compact")
+    ap.add_argument("--window", default="",
+                    help='score these saved rows only, "LO,HI" (the modulated 30 fps rows'
+                         " of a square-wave run are inside the heating span)")
     ap.add_argument("--max-maps", type=int, default=3, help="PPT phase frequencies per window")
-    ap.add_argument("--maps", default="", help="comma-separated map specs; replaces the default set")
+    ap.add_argument("--maps", default="",
+                    help="map specs separated by ';' (';' inside a spec is not possible:"
+                         " specs use commas for their own options); replaces the default set")
     ap.add_argument("--out", type=Path, help="append JSON lines here as well")
     args = ap.parse_args(argv)
 
     r0, r1, c0, c1 = (int(x) for x in args.roi.split(","))
     defects = S.load_coords(args.coords)
     exclusions = S.load_exclusions(args.coords)
-    manual = [s for s in args.maps.split(",") if s]
+    manual = [s for s in args.maps.split(";") if s]
     sink = args.out.open("a") if args.out else None
 
     for name in args.sessions:
         session, stack = open_session(DATA_ROOT / name, key="calibrated", roi=(r0, r1, c0, c1))
         meta = session.meta
         fast_frames = int(meta.get("fast_frames", 0) or 0)
-        dt_fast, dt_slow, _ = sampling(session.frames, fast_frames)
+        dt_fast, dt_slow, first_slow = sampling(session.frames, fast_frames)
         lamp = session.frames.loc[session.frames.lamp_on == 1, "frame"]
         dn = float(stack[: min(150, len(stack))].mean())
         shift = (int(args.shift[0]), int(args.shift[1]))
@@ -173,8 +183,9 @@ def main(argv: list[str] | None = None) -> int:
             "align_confidence": None if confidence is None else round(confidence, 2),
         }, sink)
 
-        for wname, (lo, hi) in windows(session.frames, fast_frames, args.max_frames).items():
-            dt = dt_fast if wname == "fast" else dt_slow
+        for wname, (lo, hi) in windows(session.frames, fast_frames, args.max_frames,
+                                       args.window).items():
+            dt = dt_fast if hi <= first_slow else dt_slow
             specs = manual or window_specs(dt, args.max_maps, hi - lo)
             window = stack[lo:hi]
             for spec in specs:
