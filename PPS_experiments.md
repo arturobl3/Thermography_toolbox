@@ -22,8 +22,9 @@ agree that they cannot be with this setup.**
   compact blob in every long heat and 13.4σ in the stack of seven heats.
 - **Holes 2–5** (user layout: frame row 206, cols ~204/219/235/250): nothing along the row
   above the null level, in any session, any method, or the stack. Scored at their positions
-  (`data/figures/band/pinscan.png`), h3–h5 sit inside the range of seven null pins in all 11
-  heats; h2 is high, but by the amount of hole 1's flank 15 px away, not more. The injected-hole test says a hole is found in the best single heat only
+  (`data/figures/band/pinscan.png`), h3–h5 sit at the level of seven null pins: they beat the
+  null maximum in 3, 0 and 2 of 11 heats (chance: 1 in 8 per heat), never reach 4, and stay
+  at the null in the stack of all heats; h2 is high, but by the amount of hole 1's flank 15 px away, not more. The injected-hole test says a hole is found in the best single heat only
   if its ligament (material left between the hole tip and the imaged face) is under
   about **1.4 mm** (blind search, SNR 5), or about 1.7 mm if its column were known
   (SNR 4). Hole 1's own ligament comes out at 0.5–1.5 mm, so a second hole drilled
@@ -36,7 +37,7 @@ agree that they cannot be with this setup.**
 |---|---|---|---|---|
 | hole 1 | (206, 189) | (12, 189) | **detected** | matched-filter SNR +11.7 (`c03_cont240`), +8.7 (`c09`), +6.9 (`c10`), +6.8 (`c05`), +5.6 (`c02`), +5.0 (`c04`), +4.6 (`c06`); stack of 7: **+13.4**. Delayed onset: relative contrast ~0 at first, +0.7–0.9 % at 10–50 s against the band median (relative-rise maps, `analysis.limit --method rel` baseline). |
 | hole 2 | (206, ~204), user layout | (~11, 204) | **not separable from hole 1's flank** | pinned SNR +3.4 to +16.7 in every heat, but a constant 0.15–0.34 of hole 1's (also in the 10 s and 20 s heats, which cannot reach a hole under more material); the row profile falls smoothly from hole 1 with no second peak; a model hole of the same geometry has a 0.15–0.26 flank at 15 px. E12 (870 s) gives 0.46 in the matched filter, but 0.12–0.18 in the individual time bins where hole 1 is positive (below). Limit: ligament ≳ ℓ1 + 1–1.5 mm. |
-| holes 3, 4, 5 | (206, ~219 / ~235 / ~250), user layout | (11–14, …) | **not detected** | pinned SNR, mean over 11 heats: 2.01 / 1.31 / 2.00, against null-pin means 1.32–1.95; no heat puts any of them clearly above its own nulls (`pinscan.jsonl`). Blind row search: ≤ +4.9 single session at changing columns; stack +4.6 at (223, d 17) against a stack null of 5.9–7.0; comb search over pitches 10–36 px: best 2.56 vs null 2.50. Limit at the pins: ligament ~2.3 / ~2.0 / ~2.5–3 mm (`limit_pins_masked.jsonl`); blind ~1.4–1.7 mm (`limit.png`, `row_limit.png`). |
+| holes 3, 4, 5 | (206, ~219 / ~235 / ~250), user layout | (11–14, …) | **not detected** | pinned SNR, mean over 11 heats: 2.01 / 1.31 / 2.00, against null-pin means 1.32–1.95; above the session's null maximum in 3 / 0 / 2 heats, by ≤ 0.9, never ≥ 4; stack of 11: +1.7 / −0.1 / +1.8 vs nulls +0.5…+2.1 (`pinscan.jsonl`). Blind row search: ≤ +4.9 single session at changing columns; stack +4.6 at (223, d 17) against a stack null of 5.9–7.0; comb search over pitches 10–36 px: best 2.56 vs null 2.50. Limit at the pins: ligament ~2.3 / ~2.0 / ~2.5–3 mm (`limit_pins_masked.jsonl`); blind ~1.4–1.7 mm (`limit.png`, `row_limit.png`). |
 | control (large hole) | (236–237, 186) | (43–44, 186) | detected, every session | +8.8 (`c07`, 10 s heat) to +28.9 (`c10`); the test the maps must pass. |
 | F | (259–262, 224), elongated | (66, 224) | feature, not a row hole | contrast +20 % relative from the first frames of heating, decaying: behaves like a surface (absorptivity/emissivity) feature. Not confirmed. |
 
