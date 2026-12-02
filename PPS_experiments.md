@@ -330,6 +330,29 @@ would stand out of hole 1's flank. Holes drilled to decreasing depth, hole 2 at 
 four statements at once, so the null needs nothing unusual
 from the sample. A depth gauge on the drilled face would test it directly.
 
+**Other columns and other filters, same answer.**
+
+- *Pitch.* The user's columns are approximate. At a 5.5 mm pitch (17.2 px: cols
+  206/223/241/258, which would put h3 on the (223, d 17) candidate) the pinned scan gives
+  session means h3 1.84, h4 1.65, h5 1.60 against null-pin means 1.32–1.95, and h2/h1 0.25
+  (`analysis.pinscan --cols 206,223,241,258`, `data/figures/band/pinscan_pitch17.jsonl`).
+- *Model filters* (`analysis.modelmf`, `data/figures/band/modelmf_whiten.jsonl`,
+  `modelmf_window.jsonl`). Two filters built for a deep hole, not for the control:
+  - (i) the pipeline's own response to a model hole of ligament ℓ over a ±9 px window and
+    all time bins, used as a spatio-temporal template;
+  - (ii) the model hole's curve at its centre, projected after whitening by the clutter's
+    covariance between time bins, estimated on hole-free band pixels and shrunk 30 % to its
+    diagonal. The clutter is not white in time, so this is the optimal linear detector if
+    the hole has a time shape the clutter lacks.
+
+  Injected at the pins at ℓ = 2 mm, (ii) gives h3/h4/h5 = 4.7/2.2/3.8 in `c10` and
+  4.2/0.6/1.8 in `c03`. The control-template filter above gives 3.1/2.9/4.8 and 4.9/1.4/2.1
+  on the same injections. Filter (i) does worse (1.1/1.2/2.6 in `c10`). At ℓ = 1 mm, (ii)
+  reaches 6.4–10.8. The data at the pins stay at the null-pin level under both: h3
+  2.2–2.9 against nulls up to 2.4, h4 and h5 ≤ 1.8. The deep hole's response has the time
+  shape of the clutter, so no linear filter of these recordings separates the two. This is
+  the software limit.
+
 The per-position figure for the blind search (`data/figures/band/row_limit.png`,
 `analysis.rowfig`) shows the same along the whole row: the data (top) and the largest
 ligament still seen at each column (bottom, from injections every 7 px into `c03` and `c10`,

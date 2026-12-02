@@ -32,9 +32,15 @@ NULL_ROW_COLS = (265, 280)
 NULL_LOW = ((219, 22), (235, 22), (250, 22), (265, 22), (280, 22))  # (col, rows below the hole row)
 
 
+COLS = None  # override of the h2-h5 columns (--cols)
+
+
 def pins_frame():
     h = json.load(open("analysis/hole_coords.json"))
-    return [(p["id"], float(p["row"]), int(p["col"])) for p in h["defects"]]
+    pins = [(p["id"], float(p["row"]), int(p["col"])) for p in h["defects"]]
+    if COLS:
+        pins = pins[:1] + [(pid, r, c) for (pid, r, _), c in zip(pins[1:], COLS)]
+    return pins
 
 
 def run(name):
@@ -93,7 +99,11 @@ def main(argv=None) -> int:
     ap.add_argument("sessions", nargs="*")
     ap.add_argument("--out")
     ap.add_argument("--fig", help="only draw this PNG from --out")
+    ap.add_argument("--cols", help="h2-h5 columns instead of hole_coords.json, e.g. 206,223,241,258")
     args = ap.parse_args(argv)
+    global COLS
+    if args.cols:
+        COLS = [int(c) for c in args.cols.split(",")]
     if args.fig:
         figure(args.out, args.fig)
         return 0
@@ -102,6 +112,8 @@ def main(argv=None) -> int:
         holes = " ".join(f"{k} {rec[k]['snr']:+5.1f}" for k in ("h1", "h2", "h3", "h4", "h5"))
         nulls = [rec[k]["snr"] for k in rec if k.startswith("n")]
         print(f"{name:18s} control {rec['control']:+5.1f} | {holes} | nulls {np.round(nulls, 1).tolist()}", flush=True)
+        if COLS:
+            rec["cols"] = COLS
         if args.out:
             with open(args.out, "a") as f:
                 f.write(json.dumps(rec) + "\n")
