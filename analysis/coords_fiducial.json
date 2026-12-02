@@ -1,0 +1,13 @@
+{
+  "comment": "fiducials: the surface defect the operator identified at ROI (200:300,150:300)+(y50,x40) = full (250,190)",
+  "defects": [
+    {
+      "id": "surf_defect",
+      "row": 250,
+      "col": 190,
+      "radius": 6,
+      "note": "surface defect, not a hole"
+    }
+  ],
+  "exclude": []
+}

@@ -20,8 +20,8 @@
 #include "picoserial.h"
 #include "wicsetup.h"
 
+#include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <csignal>
 #include <cstdlib>
 #include <ctime>
@@ -68,6 +68,13 @@ struct Options {
     std::string rangeName = "low";
     std::string nucMode = "manual";
     LampMode lampMode = LampMode::Off;  // --lamp-cont / --lamp-flash: lamps only, nothing recorded
+    std::string illumSpec;              // --illum: cont:SEC | square:PERIOD:DUTY:TOTAL | train:ON:OFF:COUNT
+    int fastFrames = 0;                 // --fast: frames saved every frame; after them, decimate (0 = all)
+    int everyN = 1;                     // --every: save one of every N frames after --fast
+    bool probe = false;                 // --probe: no recording, print raw DN statistics per frame
+    int probeFrames = 60;
+    int probeRoi[4] = {0, 0, 0, 0};     // --roi row0,row1,col0,col1 (0,0,0,0 = whole frame)
+    std::string probeDump;              // --dump: write the last raw frame here
 };
 
 void printUsage(const char* prog) {
@@ -91,6 +98,22 @@ void printUsage(const char* prog) {
         << "  --nuc manual|auto   manual: one flat-field correction before recording and the\n"
         << "                      shutter stays open (default). auto: the camera may close\n"
         << "                      the shutter on its own during the recording.\n"
+        << "  --illum <spec>      Lamp pattern instead of the continuous pulse:\n"
+        << "                        square:<period_s>:<duty_%>:<total_s>  e.g. square:8:50:240\n"
+        << "                        train:<on_s>:<off_s>:<count>          e.g. train:30:30:8\n"
+        << "                      total lamp-on time is capped at 300 s (firmware MAX_HEATING_SEC).\n"
+        << "                      The Pico runs the pattern itself and answers 'pong' when it ends;\n"
+        << "                      lamp_on in frames.csv is the requested relay state at that frame.\n"
+        << "  --fast <frames>     Save every frame up to this frame index (default: all frames).\n"
+        << "  --every <n>         After --fast, save one of every n-th frame: long cooling tails\n"
+        << "                      at a low rate, e.g. --fast 9000 --every 10 keeps 30 fps for the\n"
+        << "                      first 300 s and 3 fps for the rest.\n"
+        << "  --probe [frames]    No recording: set the camera up (license, range, lens, manual\n"
+        << "                      NUC, no shutter cycle) and print raw DN statistics per frame, so\n"
+        << "                      the sample's brightness level can be checked between heats.\n"
+        << "                      Default 60 frames. Options --roi and --dump apply to it.\n"
+        << "  --roi r0,r1,c0,c1   Probe region (rows/columns of the 512x640 frame).\n"
+        << "  --dump <file.bin>   Probe: write the last raw frame (uint16) to this file.\n"
         << "\n"
         << "heating_duration_sec = 0 records without heating.\n";
 }
@@ -118,6 +141,47 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
             opt.lampMode = (arg == "--lamp-cont") ? LampMode::Continuous : LampMode::Flash;
             continue;
         }
+        if (arg == "--probe") {
+            opt.probe = true;
+            int frames = 0;
+            if (i + 1 < argc && parseInt(argv[i + 1], frames) && frames > 0) {
+                opt.probeFrames = frames;
+                ++i;
+            }
+            continue;
+        }
+        if (arg == "--illum" || arg == "--fast" || arg == "--every" || arg == "--roi" ||
+            arg == "--dump") {
+            if (i + 1 >= argc) {
+                std::cerr << "[ERROR] " << arg << " needs a value\n";
+                return false;
+            }
+            const std::string value = argv[++i];
+            if (arg == "--illum") opt.illumSpec = value;
+            if (arg == "--dump") opt.probeDump = value;
+            if (arg == "--fast" && !parseInt(value, opt.fastFrames)) {
+                std::cerr << "[ERROR] --fast needs an integer\n";
+                return false;
+            }
+            if (arg == "--every" && (!parseInt(value, opt.everyN) || opt.everyN < 1)) {
+                std::cerr << "[ERROR] --every needs an integer >= 1\n";
+                return false;
+            }
+            if (arg == "--roi") {
+                size_t pos = 0;
+                for (int k = 0; k < 4; ++k) {
+                    const size_t comma = value.find(',', pos);
+                    const std::string token =
+                        value.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+                    if (!parseInt(token, opt.probeRoi[k])) {
+                        std::cerr << "[ERROR] --roi needs four integers: row0,row1,col0,col1\n";
+                        return false;
+                    }
+                    pos = comma == std::string::npos ? value.size() : comma + 1;
+                }
+            }
+            continue;
+        }
         if (arg == "--license" || arg == "--data-dir" || arg == "--range" || arg == "--nuc") {
             if (i + 1 >= argc) {
                 std::cerr << "[ERROR] " << arg << " needs a value\n";
@@ -139,6 +203,17 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
     if (opt.lampMode != LampMode::Off) {
         if (!positional.empty()) {
             std::cerr << "[ERROR] --lamp-cont and --lamp-flash take no other arguments\n";
+            return false;
+        }
+        return true;
+    }
+    if (opt.probe) {
+        if (!positional.empty()) {
+            std::cerr << "[ERROR] --probe takes no positional arguments; it records nothing\n";
+            return false;
+        }
+        if (opt.licensePath.empty()) {
+            std::cerr << "[ERROR] No license file: pass --license <file>\n";
             return false;
         }
         return true;
@@ -295,6 +370,182 @@ int runLampMode(LampMode mode) {
     return exitCode;
 }
 
+
+// Requested lamp schedule: the continuous pulse from the positional arguments, or the
+// --illum pattern. The host sends one command and the Pico runs the pattern, so this is
+// also what labels each frame in frames.csv.
+struct LampSchedule {
+    bool pattern = false;
+    int onSec = 0;
+    int offSec = 0;
+    int cycles = 1;
+    std::string text = "continuous";
+
+    int onTimeSec() const { return pattern ? onSec * cycles : onSec; }
+    int totalSec() const { return pattern ? (onSec + offSec) * cycles : onSec; }
+
+    std::string command(int frameIndex) const {
+        if (!pattern) {
+            return "ping " + std::to_string(frameIndex) + " " + std::to_string(onSec) + " " +
+                   std::to_string(onSec);
+        }
+        return "pattern " + std::to_string(onSec * 1000) + " " + std::to_string(offSec * 1000) +
+               " " + std::to_string(cycles);
+    }
+
+    // Requested relay state `seconds` after the command was sent.
+    bool onAt(double seconds) const {
+        if (seconds < 0.0) return false;
+        if (!pattern) return seconds < onSec;
+        const double cycle = static_cast<double>(onSec + offSec);
+        if (seconds >= cycle * cycles) return false;
+        return std::fmod(seconds, cycle) < onSec;
+    }
+};
+
+// --illum cont:SEC | square:PERIOD_S:DUTY_%:TOTAL_S | train:ON_S:OFF_S:COUNT
+bool parseIllum(const std::string& spec, LampSchedule& schedule) {
+    std::vector<std::string> parts;
+    size_t pos = 0;
+    while (true) {
+        const size_t comma = spec.find(':', pos);
+        parts.push_back(spec.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos));
+        if (comma == std::string::npos) break;
+        pos = comma + 1;
+    }
+    int a = 0, b = 0, c = 0;
+    if (parts.size() == 2 && (parts[0] == "cont" || parts[0] == "pulse")) {
+        if (!parseInt(parts[1], a) || a <= 0) return false;
+        schedule = LampSchedule{};
+        schedule.onSec = a;
+        schedule.text = spec;
+        return true;
+    }
+    if (parts.size() == 4 && parts[0] == "square") {
+        if (!parseInt(parts[1], a) || !parseInt(parts[2], b) || !parseInt(parts[3], c)) return false;
+        if (a < 2 || b < 10 || b > 90 || c < a) return false;
+        schedule = LampSchedule{};
+        schedule.pattern = true;
+        schedule.onSec = a * b / 100;
+        schedule.offSec = a - schedule.onSec;
+        schedule.cycles = c / a;
+        schedule.text = spec;
+        return true;
+    }
+    if (parts.size() == 4 && parts[0] == "train") {
+        if (!parseInt(parts[1], a) || !parseInt(parts[2], b) || !parseInt(parts[3], c)) return false;
+        if (a < 1 || b < 0 || c < 1) return false;
+        schedule = LampSchedule{};
+        schedule.pattern = true;
+        schedule.onSec = a;
+        schedule.offSec = b;
+        schedule.cycles = c;
+        schedule.text = spec;
+        return true;
+    }
+    return false;
+}
+
+// --probe: the sample's brightness in raw DN, for the checks between heats. No session
+// folder and no shutter cycle, so it is quick; camera setup as for a recording except
+// the flat-field, which would cost 5 s and is not needed to watch a level.
+int runProbe(const Options& opt) {
+    wic::LicenseFile license(opt.licensePath.c_str());
+    if (!license.isOk()) {
+        std::cerr << "[ERROR] Could not load license file " << opt.licensePath << "\n";
+        return 2;
+    }
+    wic::WIC* wic = wic::findAndConnect(license);
+    if (!wic || !wic->connected()) {
+        std::cerr << "[ERROR] Could not connect to WIC " << license.serialNumber() << "\n";
+        return 2;
+    }
+    if (wic->doDefaultWICSettings().status != wic::ResponseStatus::Ok) {
+        std::cerr << "[ERROR] Failed to apply default settings.\n";
+        return 4;
+    }
+    const wic::Range range = (opt.rangeName == "high") ? wic::Range::High : wic::Range::Low;
+    if (!wic->setRangeAndLens(range, kLens).isOk()) {
+        std::cerr << "[ERROR] Failed to set range " << opt.rangeName << " / lens " << kLens << "\n";
+        return 4;
+    }
+    if (!wic->setNUCUpdateMode(wic::NUCUpdateModes::Manual).isOk()) {
+        std::cerr << "[ERROR] Failed to set manual NUC mode.\n";
+        return 4;
+    }
+    auto resolution = wic->getResolution();
+    const int width = resolution.result[0];
+    const int height = resolution.result[1];
+    if (!resolution.isOk() || width <= 0 || height <= 0) {
+        std::cerr << "[ERROR] Invalid resolution.\n";
+        return 3;
+    }
+    int r0 = opt.probeRoi[0], r1 = opt.probeRoi[1], c0 = opt.probeRoi[2], c1 = opt.probeRoi[3];
+    if (r0 < 0) r0 = 0;
+    if (c0 < 0) c0 = 0;
+    if (r1 <= r0 || r1 > height) r1 = height;
+    if (c1 <= c0 || c1 > width) c1 = width;
+
+    auto grabber = wic->frameGrabber();
+    grabber->setup();
+    std::vector<uint16_t> buffer(static_cast<size_t>(width) * height);
+    std::vector<uint16_t> values;
+    values.reserve(static_cast<size_t>(r1 - r0) * (c1 - c0));
+    std::vector<double> means;
+    const auto start = Clock::now();
+
+    for (int frame = 0; frame < opt.probeFrames; ++frame) {
+        wic::FrameGrabberError error;
+        grabber->getBuffer(reinterpret_cast<uint8_t*>(buffer.data()), error, 1000);
+        if (error != wic::FrameGrabberError::None) {
+            std::cerr << "[ERROR] Frame grabber error at probe frame " << frame << "\n";
+            return 6;
+        }
+        values.clear();
+        double sum = 0.0;
+        uint16_t lo = 65535, hi = 0;
+        for (int y = r0; y < r1; ++y) {
+            for (int x = c0; x < c1; ++x) {
+                const uint16_t v = buffer[static_cast<size_t>(y) * width + x];
+                sum += v;
+                values.push_back(v);
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+            }
+        }
+        const size_t n = values.size();
+        std::nth_element(values.begin(), values.begin() + n / 2, values.end());
+        const double mean = sum / static_cast<double>(n);
+        means.push_back(mean);
+        const double elapsed = std::chrono::duration<double>(Clock::now() - start).count();
+        std::cout << "PROBE " << frame << " t=" << std::fixed << std::setprecision(2) << elapsed
+                  << " mean=" << std::setprecision(1) << mean << " median=" << values[n / 2]
+                  << " min=" << lo << " max=" << hi << std::endl;
+    }
+
+    const size_t n = means.size();
+    const size_t half = n / 2;
+    double firstHalf = 0.0, lastHalf = 0.0, meanOfMeans = 0.0;
+    for (size_t i = 0; i < half; ++i) firstHalf += means[i];
+    for (size_t i = half; i < n; ++i) lastHalf += means[i];
+    for (double m : means) meanOfMeans += m;
+    firstHalf /= static_cast<double>(half ? half : 1);
+    lastHalf /= static_cast<double>(n - half ? n - half : 1);
+    meanOfMeans /= static_cast<double>(n ? n : 1);
+    std::cout << "PROBE_SUMMARY frames=" << n << " roi=" << r0 << "," << r1 << "," << c0 << "," << c1
+              << " mean=" << std::fixed << std::setprecision(1) << meanOfMeans
+              << " drift_dn=" << std::setprecision(2) << (lastHalf - firstHalf) << std::endl;
+
+    if (!opt.probeDump.empty()) {
+        const size_t bytes = static_cast<size_t>(width) * height * sizeof(uint16_t);
+        if (!writeBinary(fs::path(opt.probeDump), buffer.data(), bytes)) {
+            std::cerr << "[ERROR] Could not write " << opt.probeDump << "\n";
+            return 8;
+        }
+        std::cout << "[INFO] Last probe frame written to " << opt.probeDump << "\n";
+    }
+    return 0;
+}
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -304,8 +555,32 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     if (opt.lampMode != LampMode::Off) return runLampMode(opt.lampMode);
+    if (opt.probe) return runProbe(opt);
+
+    // Lamp schedule: the continuous pulse from the positional arguments, or --illum.
+    LampSchedule schedule;
+    if (!opt.illumSpec.empty()) {
+        if (opt.heatingDurationSec > 0) {
+            std::cerr << "[ERROR] --illum replaces heating_duration_sec; pass 0 there\n";
+            return 1;
+        }
+        if (!parseIllum(opt.illumSpec, schedule)) {
+            std::cerr << "[ERROR] Bad --illum \"" << opt.illumSpec << "\": use cont:SEC, "
+                         "square:PERIOD_S:DUTY_%:TOTAL_S or train:ON_S:OFF_S:COUNT\n";
+            return 1;
+        }
+        if (schedule.onTimeSec() > kMaxHeatingSec) {
+            std::cerr << "[ERROR] --illum " << schedule.text << " lights the lamps for "
+                      << schedule.onTimeSec() << " s in total; the limit is " << kMaxHeatingSec
+                      << " s\n";
+            return 1;
+        }
+    } else {
+        schedule.onSec = opt.heatingDurationSec;
+    }
     const bool heatingRequested =
-        opt.heatingDurationSec > 0 && opt.heatingStartFrame < opt.frameCount;
+        schedule.onTimeSec() > 0 && opt.heatingStartFrame < opt.frameCount;
+    const int fastFrames = opt.fastFrames > 0 ? opt.fastFrames : opt.frameCount;
 
     // --- Output folder (never overwrite a previous session) ---
     const fs::path rootDir = fs::path(opt.dataDir) / opt.sessionName;
@@ -414,10 +689,15 @@ int main(int argc, char* argv[]) {
                << "camera_fps: " << wic->getSpeed() << "\n"
                << "frame_count: " << opt.frameCount << "\n"
                << "heating_start_frame: " << opt.heatingStartFrame << "\n"
-               << "heating_duration_sec: " << opt.heatingDurationSec << "\n";
+               << "heating_duration_sec: " << opt.heatingDurationSec << "\n"
+               << "illum: " << schedule.text << "\n"
+               << "lamp_on_time_sec: " << schedule.onTimeSec() << "\n"
+               << "fast_frames: " << fastFrames << "\n"
+               << "every_n: " << opt.everyN << "\n";
     sessionTxt.flush();
 
     std::ofstream framesCsv(rootDir / "frames.csv");
+    // lamp_on is the requested relay state of the schedule at that frame
     framesCsv << "frame,time_s,sensor_temp_c,lamp_on\n";
 
     Clock::time_point heatingSentAt{};
@@ -432,7 +712,8 @@ int main(int argc, char* argv[]) {
 
     Clock::time_point t0{};
     double lastTimeS = 0.0;
-    int captured = 0;
+    int grabs = 0;      // frames taken from the camera
+    int saved = 0;      // frames written to disk (--every drops the rest)
     int exitCode = 0;
 
     for (int frame = 0; frame < opt.frameCount; ++frame) {
@@ -444,6 +725,7 @@ int main(int argc, char* argv[]) {
             exitCode = 6;
             break;
         }
+        ++grabs;
         if (frame == 0) t0 = now;
         lastTimeS = std::chrono::duration<double>(now - t0).count();
 
@@ -462,9 +744,9 @@ int main(int argc, char* argv[]) {
                     break;
                 case PicoLink::Reply::Pending:
                     if (now - heatingSentAt >
-                        std::chrono::seconds(opt.heatingDurationSec + kPongGraceSec)) {
+                        std::chrono::seconds(schedule.totalSec() + kPongGraceSec)) {
                         heating = Heating::Failed;
-                        std::cerr << "[ERROR] No pong from the Pico " << opt.heatingDurationSec +
+                        std::cerr << "[ERROR] No pong from the Pico " << schedule.totalSec() +
                                          kPongGraceSec
                                   << " s after the heating command. Got: " << pico.received()
                                   << "\n";
@@ -478,51 +760,61 @@ int main(int argc, char* argv[]) {
             if (s.isOk()) sensorTempC = s.result;
         }
 
+        const int lampOn =
+            (heating == Heating::On &&
+             schedule.onAt(std::chrono::duration<double>(now - heatingSentAt).count()))
+                ? 1
+                : 0;
         framesCsv << frame << ',' << std::fixed << std::setprecision(4) << lastTimeS << ','
-                  << std::setprecision(2) << sensorTempC << ',' << (heating == Heating::On ? 1 : 0)
-                  << '\n';
+                  << std::setprecision(2) << sensorTempC << ',' << lampOn << '\n';
 
-        const std::string name = std::to_string(frame) + ".bin";
-        bool ok = writeBinary(rootDir / "raw" / name, buffer.data(), frameBytes);
-        wic->calibrateRawInplace(buffer.data(), buffer.size(), sensorTempC);
-        ok = writeBinary(rootDir / "calibrated" / name, buffer.data(), frameBytes) && ok;
-        for (size_t i = 0; i < buffer.size(); ++i) {
-            temperatures[i] = static_cast<float>(wic::rawToCelsius(buffer[i], tempRes));
+        // --every: after --fast frames, keep one of every n-th frame so a long cooling
+        // tail costs little disk. Frames are still taken from the camera at full rate.
+        const bool saveThis = (frame < fastFrames) || ((frame - fastFrames) % opt.everyN == 0);
+        if (saveThis) {
+            const std::string name = std::to_string(frame) + ".bin";
+            bool ok = writeBinary(rootDir / "raw" / name, buffer.data(), frameBytes);
+            wic->calibrateRawInplace(buffer.data(), buffer.size(), sensorTempC);
+            ok = writeBinary(rootDir / "calibrated" / name, buffer.data(), frameBytes) && ok;
+            for (size_t i = 0; i < buffer.size(); ++i) {
+                temperatures[i] = static_cast<float>(wic::rawToCelsius(buffer[i], tempRes));
+            }
+            ok = writeBinary(rootDir / "temperature" / name, temperatures.data(),
+                             temperatures.size() * sizeof(float)) &&
+                 ok;
+            if (!ok) {
+                std::cerr << "[ERROR] Could not write frame " << frame << " (disk full?).\n";
+                exitCode = 8;
+                break;
+            }
+            ++saved;
         }
-        ok = writeBinary(rootDir / "temperature" / name, temperatures.data(),
-                         temperatures.size() * sizeof(float)) &&
-             ok;
-        if (!ok) {
-            std::cerr << "[ERROR] Could not write frame " << frame << " (disk full?).\n";
-            exitCode = 8;
-            break;
-        }
-        captured = frame + 1;
 
         // Start heating after this frame is stored; frames keep coming while the
         // lamps are on, and the "pong" is picked up by poll() above.
         if (frame == opt.heatingStartFrame && heating == Heating::Waiting) {
-            const std::string command = "ping " + std::to_string(opt.heatingStartFrame) + " " +
-                                        std::to_string(opt.heatingDurationSec) + " " +
-                                        std::to_string(opt.heatingDurationSec);
-            if (pico.send(command)) {
+            if (pico.send(schedule.command(frame))) {
                 heating = Heating::On;
                 heatingSentAt = Clock::now();
                 lampOnFrame = frame + 1;
-                std::cout << "[INFO] Heating on after frame " << frame << " for "
-                          << opt.heatingDurationSec << " s.\n";
+                std::cout << "[INFO] Lamps: " << schedule.text << " after frame " << frame
+                          << " (on time " << schedule.onTimeSec() << " s, span "
+                          << schedule.totalSec() << " s).\n";
             } else {
                 heating = Heating::Failed;
             }
         }
 
         if (frame % kSensorTempRefreshFrames == 0) framesCsv.flush();
-        std::cout << "[INFO] Frame " << frame << " captured.\n";
+        if (opt.frameCount <= 4000 || frame % 300 == 0) {
+            std::cout << "[INFO] Frame " << frame << " captured"
+                      << (saveThis ? "." : " (not saved).") << "\n";
+        }
     }
     framesCsv.close();
 
     // --- Summary ---
-    const double fps = (captured > 1 && lastTimeS > 0) ? (captured - 1) / lastTimeS : 0.0;
+    const double fps = (grabs > 1 && lastTimeS > 0) ? (grabs - 1) / lastTimeS : 0.0;
     std::string heatingResult = "not requested";
     if (heating == Heating::Done) {
         heatingResult = "ok, lamp_on frames " + std::to_string(lampOnFrame) + ".." +
@@ -537,14 +829,16 @@ int main(int argc, char* argv[]) {
         if (exitCode == 0) exitCode = 7;
     }
 
-    sessionTxt << "frames_captured: " << captured << "\n"
+    sessionTxt << "frames_grabbed: " << grabs << "\n"
+               << "frames_saved: " << saved << "\n"
+               << "frames_captured: " << saved << "\n"
                << "duration_s: " << std::fixed << std::setprecision(3) << lastTimeS << "\n"
                << "measured_fps: " << std::setprecision(2) << fps << "\n"
                << "heating: " << heatingResult << "\n"
                << "finished: " << localTimestamp() << "\n";
 
-    std::cout << "[INFO] Done recording " << captured << " frames in " << std::setprecision(1)
-              << lastTimeS << " s (" << std::setprecision(2) << fps << " fps). Heating: "
-              << heatingResult << ".\n";
+    std::cout << "[INFO] Done: " << grabs << " frames taken, " << saved << " saved, in "
+              << std::setprecision(1) << lastTimeS << " s (" << std::setprecision(2) << fps
+              << " fps). Heating: " << heatingResult << ".\n";
     return exitCode;
 }

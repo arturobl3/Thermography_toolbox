@@ -1,0 +1,14 @@
+{
+  "comment": "The 5 drilled holes at increasing depth, in full-frame pixels of the 640x512 frame, in data/S3_hole_test_back (2026-12-02). Operator: 'around row 200, spanning columns 180-250'; equal spacing across that span, each position read off the gridded map montages of analysis/overview.py and checked against the map extremum near it. The large hole (235,185) and the surface defect to exclude are in coords_reference.json.",
+  "defects": [
+    {"id": "h1", "row": 200, "col": 180, "radius": 6, "note": "row of 5, shallowest of the increasing-depth series"},
+    {"id": "h2", "row": 200, "col": 198, "radius": 6, "note": "row of 5, depth 2"},
+    {"id": "h3", "row": 200, "col": 215, "radius": 6, "note": "row of 5, depth 3"},
+    {"id": "h4", "row": 200, "col": 233, "radius": 6, "note": "row of 5, depth 4"},
+    {"id": "h5", "row": 200, "col": 250, "radius": 6, "note": "row of 5, deepest"}
+  ],
+  "exclude": [
+    {"row": 200, "col": 165, "radius": 8, "note": "stripe band left of the row"},
+    {"row": 200, "col": 268, "radius": 8, "note": "stripe band right of the row"}
+  ]
+}
