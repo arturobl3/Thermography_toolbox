@@ -17,16 +17,24 @@ Layout (full-frame 640x512 pixels, from the operator, 2026-12-02):
 
 A defect is **visible** in a map when, at its pinned coordinate,
 
-1. plane-SNR ≥ 3: a sigma-clipped plane is fitted to an annulus (8…16 px) around the
+1. |plane-SNR| ≥ 3: a sigma-clipped plane is fitted to an annulus (8…16 px) around the
    nominal point, SNR = median residual inside a 6 px disc / robust sigma (1.4826·MAD)
-   of the annulus residuals, and
+   of the annulus residuals. The magnitude is tested, the sign is kept: on a
+   cooling-rate map a void is *cold*, on a DFT-amplitude map the same void is positive.
 2. a same-sign residual blob of ≥ 8 px reaches within 8 px of the nominal point
-   (a hole is a ~12 px disc, not a hot pixel), and
-3. all 5 pass from a **single acquisition** (one session folder).
+   (a hole is a ~12 px disc, not a hot pixel),
+3. **compact**: the same statistic on the map band-passed at the hole scale (DoG
+   σ 2/10 px, noise from the same annulus) is ≥ 2.5. Rules 1–2 alone are fooled by a
+   broad plateau: in `c03_cont240` h4 passes them (SNR +3.07, blob 356 px, peak 5.1 px
+   off) at a place where the maps of that cycle show no feature at all (band +2.35),
+   while the known-visible large hole reaches band +6.2 (contrast, E0) and +3.9
+   (`ppt:part=amp,freq=0.01`, E3).
+4. all 5 pass from a **single acquisition** (one session folder).
 
-Scored with `analysis/score_defect_map.py`; coordinates in `analysis/hole_coords.json`
-(`h1…h5`, row 200, cols 180/198/215/233/250). 1–4 passing is a partial result, worth
-reporting, not a stop.
+Scored by `analysis/score.py:score_map`, driven by `analysis/report.py`; coordinates in
+`analysis/hole_coords.json` (`h1…h5`, row 200, cols 180/198/215/233/250). Results carry
+`pass` (rules 1–2) and `pass_compact` (1–3); `analysis/summarize.py` prints both. 1–4
+passing is a partial result, worth reporting, not a stop.
 
 Why a plane and not a global threshold: the scene carries lamp stripes, the ring edge
 and the copper tape, all of which dominate any global scale. Verified: this criterion
@@ -86,6 +94,7 @@ Typical scoring call:
 | E1 | `smoke_illum` (2026-12-02 14:46) | `train:1:1:2`: two 1 s flashes, lamps on frames 61–150, 0.55 m | 240 frames, 8 s at 30 fps | `ppt:part=amp,freq=0.01` | +1.98 | +2.38 | +2.11 | +1.26 | +0.73 | +0.98 (`tsr:order=2,coef=2`) | plumbing test, not a candidate: 2 s total on-time. Every hole fails, blobs 3–232 px with peaks 11–18 px off nominal; the **large hole, visible in E0, drops to \|SNR\| ≤ 1** — 2 s of lamps is below the detection floor. Heating control verified on hardware: `heating: ok`, 60 labelled `lamp_on` rows, Pico ran the pattern unblocked. |
 | E2 | `c01_cont20` (2026-12-02 14:50) | `cont:20`, lamps on frames 1–600, 0.55 m | 9000 grabs / 1710 saved: 30 s at 30 fps then 270 s at 3 fps, 300 s total | fast window `ppt:part=amp,freq=0.01` | +1.80 | −2.21 | +2.61 | −1.26 | +0.88 | **+3.41 PASS** | 1/6. The known-visible large hole **passes** (blob 121 px, peak 1 px off nominal, matched 2.54) on the low-frequency amplitude map over 10 s of cooling; the 5 row holes stay invisible (best \|SNR\| 2.61, h3 on `tsr:order=2,coef=2`, blob 324 px at 6.1 px — only the SNR ≥ 3 rule fails). 20 s reaches ~1.6 mm, so the row holes are probed far above their depth. Surface ΔT 3.44 °C at the end of heating. Alignment 47σ, shift (−1,0): the sample has not moved since the coordinates were pinned. |
 | E3 | `c02_cont60` (2026-12-02 14:58) | `cont:60`, lamps on frames 1–1799, 0.55 m, ROI 160–290/130–300 | 18000 grabs / 3690 saved: 70 s at 30 fps then 530 s at 3 fps, 600 s total | fast window `tsr:order=2,coef=2` (holes) / `ppt:part=amp,freq=0.01` (control) | +2.16 | +3.04 | **+3.38** | +2.61 | +0.97 | **+4.40 PASS** (`contrast`) | 0/5 holes, control passes 3 maps: the large hole passes on `ppt:part=amp,freq=0.01` (+4.10, blob 138 px, 3.2 px off) and on `contrast:t0=100,t1=400` (−4.40: the void cools faster, so late−early is negative while its DFT amplitude is positive). Row holes now reach SNR 3.0–3.4 but their 333–367 px blobs peak 15.8–17.7 px off nominal → the centring rule rejects them: that is background gradient, not a 12 px hole. Surface ΔT 7.74 °C at the end of heating (c01: 3.44 °C), scaling ≈ √t. Alignment (0,0) at 42σ. |
+| E4 | `c03_cont240` (2026-12-02 15:09) | `cont:240`, lamps on frames 1–7195, 0.55 m, ROI 160–290/130–300 | 36000 grabs / 10350 saved: 250 s at 30 fps then 950 s at 3 fps, 1200 s total | fast `ppt:part=amp,freq=0.01` / tail `pct:comp=1` | −3.08 | **+4.55** | +3.36 | **+3.07** | +2.09 | **−3.40** (`contrast`) | 0/5 compact. h2 (tail `pct:comp=1`, blob 341 px, 3.2 px off, band +1.95) and h4 (fast `ppt:part=amp,freq=0.01`, blob 356 px, 5.1 px off, band +2.35) pass rules 1–2 and fail rule 3; the overview maps of this cycle (first 10 s and 150–700 s of cooling, `data/figures/c03_fast_holes.png`) show **no feature at all in the row band** – plateaus, exactly what rule 3 exists to reject. The only compact features of a 240 s cycle are the large hole (241,185) and the surface defect (261,225). Control −3.40 / band −2.49, just under 2.5. 240 s of lamps = δ 5.5 mm, the full 5 mm wall: the deep holes are now probed *at* their depth and still give nothing defect-scale. Sample ΔT at end of heating 7.5 °C; p99 20 °C with saturated reflector pixels. |
 
 E0 conclusions: (i) the criterion is calibrated against a known-visible and a
 known-invisible defect in the same data; (ii) long excitation (≈240 s) plus a long

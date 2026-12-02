@@ -205,12 +205,15 @@ def score_map(
     min_area: int = 8,
     search: int = 8,
     max_offset: float = 8.0,
+    min_band: float = 2.5,
 ) -> list[dict]:
     """Score every defect. `defects` and `exclusions` are full-frame pixels, `offset` =
     (roi_row0, roi_col0) converts them to map pixels. Every defect's patch is excluded
     from every background, so the row of holes cannot pollute its own baseline.
     Pass = |SNR| >= min_snr, blob area >= min_area, blob reaching within max_offset.
-    Results keep full-frame coordinates.
+    Pass_compact adds |band SNR| >= min_band: the plane SNR has to come from a blob at
+    the defect scale, not from a broad lamp stripe or tape edge. Results keep full-frame
+    coordinates.
     """
     row0, col0 = offset
     all_exclusions = [(row - row0, col - col0, radius) for row, col, radius in exclusions or []]
@@ -243,13 +246,13 @@ def score_map(
                     and metrics["area"] >= min_area
                     and metrics["offset"] <= max_offset
                 ),
-                # the fixed criterion plus the compactness test: the defect must also be
-                # a defect-scale blob in the band-passed map
+                # the fixed criterion plus the compactness test: the excess has to sit
+                # in a blob at the hole scale in the band-passed map
                 "pass_compact": (
                     abs(metrics["snr"]) >= min_snr
                     and metrics["area"] >= min_area
                     and metrics["offset"] <= max_offset
-                    and abs(metrics["band_snr"]) >= min_snr
+                    and abs(metrics["band_snr"]) >= min_band
                 ),
             }
         )

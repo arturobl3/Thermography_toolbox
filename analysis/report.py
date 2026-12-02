@@ -93,7 +93,10 @@ def windows(frames, fast_frames: int, max_frames: int) -> dict[str, tuple[int, i
     last_lamp = int(lamp.max()) if lamp is not None and len(lamp) else -1
     start = int(np.searchsorted(frames.frame.to_numpy(), last_lamp + 1, side="left")) if last_lamp >= 0 else 0
     fast_rows = (start, min(n if dt_slow == dt_fast else first_slow, start + max_frames))
-    tail_rows = (max(first_slow, start + max_frames), n) if dt_slow != dt_fast else (max(0, n - max_frames), n)
+    # The tail is the deepest cooling, so keep its last rows; it must not reach back
+    # into the fast-sampled rows, whose frame period is 10x shorter.
+    tail_start = max(first_slow, n - max_frames) if dt_slow != dt_fast else max(0, n - max_frames)
+    tail_rows = (tail_start, n)
     out = {}
     if fast_rows[1] - fast_rows[0] >= 60:
         out["fast"] = fast_rows
@@ -121,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shift", type=int, nargs=2, metavar=("DY", "DX"), default=(0, 0))
     ap.add_argument("--roi", default="0,512,0,640", help="r0,r1,c0,c1; keep the default to score whole frames")
     ap.add_argument("--max-frames", type=int, default=MAX_WINDOW)
+    ap.add_argument("--min-band", type=float, default=2.5,
+                    help="|SNR| the band-passed map needs for a pass to count as compact")
     ap.add_argument("--max-maps", type=int, default=3, help="PPT phase frequencies per window")
     ap.add_argument("--maps", default="", help="comma-separated map specs; replaces the default set")
     ap.add_argument("--out", type=Path, help="append JSON lines here as well")
@@ -180,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
                     defect_map = np.roll(defect_map, shift, axis=(0, 1))
                 results = S.score_map(
                     defect_map, defects, ring=(8, 16), min_snr=3.0, exclusions=exclusions,
-                    offset=(r0, c0), min_area=8, search=12,
+                    offset=(r0, c0), min_area=8, search=12, min_band=args.min_band,
                 )
                 for item in results:
                     emit({
