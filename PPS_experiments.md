@@ -83,13 +83,25 @@ Typical scoring call:
 | # | session | excitation | record | best map | h1 | h2 | h3 | h4 | h5 | large | verdict |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | E0 | `S3_hole_test_back` (2026-12-02) + `S3_hole_test` (2026-12-01) | 20 s continuous, lamps on frames 181–780, 60 s total at 30 fps | 1800 frames | contrast 100–400 / PCT-1 / PPT 0.02 Hz phase | −0.94 | −1.71 | −1.50 | −1.04 | −1.01 | **+5.22 PASS** | baseline, no acquisition: the 5-hole row is invisible in both existing sessions (best \|SNR\| 2.6, `tsr:order=2,coef=2`, blob not centred → fails). Large hole (235,185) visible as designed. Front and back sessions are pixel-aligned (phase correlation 0,0 at 59σ), so pinned coordinates transfer. 20 s excitation reaches ~1.6 mm: the deep holes are probed below their depth. |
-| E1 | `smoke_illum` (2026-12-02 15:05) | `train:1:1:2`: two 1 s flashes, lamps on frames 61–150, 0.55 m | 240 frames, 8 s at 30 fps | `ppt:part=amp,freq=0.01` | +1.98 | +2.38 | +2.11 | +1.26 | +0.73 | +0.98 (`tsr:order=2,coef=2`) | plumbing test, not a candidate: 2 s total on-time. Every hole fails, blobs 3–232 px with peaks 11–18 px off nominal; the **large hole, visible in E0, drops to \|SNR\| ≤ 1** — 2 s of lamps is below the detection floor. Heating control verified on hardware: `heating: ok`, 60 labelled `lamp_on` rows, Pico ran the pattern unblocked. |
-| E2 | `c01_cont20` (2026-12-02 15:10) | `cont:20`, lamps on frames 1–600, 0.55 m | 9000 grabs / 1710 saved: 30 s at 30 fps then 270 s at 3 fps, 300 s total | fast window `ppt:part=amp,freq=0.01` | +1.80 | −2.21 | +2.61 | −1.26 | +0.88 | **+3.41 PASS** | 1/6. The known-visible large hole **passes** (blob 121 px, peak 1 px off nominal, matched 2.54) on the low-frequency amplitude map over 10 s of cooling; the 5 row holes stay invisible (best \|SNR\| 2.61, h3 on `tsr:order=2,coef=2`, blob 324 px at 6.1 px — only the SNR ≥ 3 rule fails). 20 s reaches ~1.6 mm, so the row holes are probed far above their depth. Alignment 47σ, shift (−1,0): the sample has not moved since the coordinates were pinned. |
+| E1 | `smoke_illum` (2026-12-02 14:46) | `train:1:1:2`: two 1 s flashes, lamps on frames 61–150, 0.55 m | 240 frames, 8 s at 30 fps | `ppt:part=amp,freq=0.01` | +1.98 | +2.38 | +2.11 | +1.26 | +0.73 | +0.98 (`tsr:order=2,coef=2`) | plumbing test, not a candidate: 2 s total on-time. Every hole fails, blobs 3–232 px with peaks 11–18 px off nominal; the **large hole, visible in E0, drops to \|SNR\| ≤ 1** — 2 s of lamps is below the detection floor. Heating control verified on hardware: `heating: ok`, 60 labelled `lamp_on` rows, Pico ran the pattern unblocked. |
+| E2 | `c01_cont20` (2026-12-02 14:50) | `cont:20`, lamps on frames 1–600, 0.55 m | 9000 grabs / 1710 saved: 30 s at 30 fps then 270 s at 3 fps, 300 s total | fast window `ppt:part=amp,freq=0.01` | +1.80 | −2.21 | +2.61 | −1.26 | +0.88 | **+3.41 PASS** | 1/6. The known-visible large hole **passes** (blob 121 px, peak 1 px off nominal, matched 2.54) on the low-frequency amplitude map over 10 s of cooling; the 5 row holes stay invisible (best \|SNR\| 2.61, h3 on `tsr:order=2,coef=2`, blob 324 px at 6.1 px — only the SNR ≥ 3 rule fails). 20 s reaches ~1.6 mm, so the row holes are probed far above their depth. Surface ΔT 3.44 °C at the end of heating. Alignment 47σ, shift (−1,0): the sample has not moved since the coordinates were pinned. |
+| E3 | `c02_cont60` (2026-12-02 14:58) | `cont:60`, lamps on frames 1–1799, 0.55 m, ROI 160–290/130–300 | 18000 grabs / 3690 saved: 70 s at 30 fps then 530 s at 3 fps, 600 s total | fast window `tsr:order=2,coef=2` (holes) / `ppt:part=amp,freq=0.01` (control) | +2.16 | +3.04 | **+3.38** | +2.61 | +0.97 | **+4.40 PASS** (`contrast`) | 0/5 holes, control passes 3 maps: the large hole passes on `ppt:part=amp,freq=0.01` (+4.10, blob 138 px, 3.2 px off) and on `contrast:t0=100,t1=400` (−4.40: the void cools faster, so late−early is negative while its DFT amplitude is positive). Row holes now reach SNR 3.0–3.4 but their 333–367 px blobs peak 15.8–17.7 px off nominal → the centring rule rejects them: that is background gradient, not a 12 px hole. Surface ΔT 7.74 °C at the end of heating (c01: 3.44 °C), scaling ≈ √t. Alignment (0,0) at 42σ. |
 
 E0 conclusions: (i) the criterion is calibrated against a known-visible and a
 known-invisible defect in the same data; (ii) long excitation (≈240 s) plus a long
 cooling record is required, so `thermography` gains `--illum` patterns, `--fast`/`--every`
 decimation and a `--probe` mode, and the Pico firmware gains non-blocking pattern execution.
+
+**Map-parameter sweep on the 20 s data (E0, ROI 160–290/130–300, frames 250–1500,
+`score_defect_map --sweep`)**: every family stays under |SNR| 2.0 and 0/5 pass —
+`rate` −1.98 (h3, blob 199 px, 13.9 px off), `logslope` −1.86 (h3, 174 px, 5.4 px off),
+`pct:comp=1/2` −1.7, `tsr` variants ≤ 1.5, `hos:skew`/`hos:m5` −1.56,
+`ppt:phase` at 0.02/0.05/0.1 Hz −1.3/−0.2/−0.2, `ppt:amp` ≤ 1.2, `dmd:mode=1` −0.84,
+`contrast` −1.71. h3 (third of the row) is the consistent strongest candidate, reaching
+a 174–199 px blob **5.4 px** off nominal on `logslope` while failing only the SNR ≥ 3
+rule. Conclusion: no choice of map compensates for 20 s of excitation; the excitation
+duration and the cooling window are the binding constraints, so the cycles below vary
+those and keep the scoring fixed.
 
 ## Acquisition implemented (2026-12-02)
 
@@ -127,23 +139,30 @@ source /opt/pleora/ebus_sdk/Ubuntu-22.04-x86_64/bin/set_puregev_env.sh
 cd acquisition/camera && cmake --build build            # once
 
 # 1. is the sample back at its old temperature? (target: delta_dn within ~150 DN)
-./build/thermography --probe 60 --roi 200,312,400,560 --dump /tmp/probe.bin
-../../.venv/bin/python -m analysis.equilibrium --ref data/S3_hole_test_back /tmp/probe.bin
+./build/thermography --probe 60 --roi 160,290,130,300 --dump /tmp/probe.bin
+../../.venv/bin/python -m analysis.equilibrium --ref data/<previous_session> /tmp/probe.bin
 
-# 2. record one cycle: 30 s at 30 fps, then 3 fps for ~270 s of cooling
-./build/thermography 9000 <name> 0 0 --illum cont:20 --fast 900 --every 10
+# 2. record one cycle (example: the 60 s heat) - 30 fps while it matters, 3 fps after
+./build/thermography 18000 <name> 0 0 --illum cont:60 --fast 2100 --every 10
 
-# 3. score every hole, both sampling windows
-cd ../.. && .venv/bin/python -m analysis.report <name> --align-to S3_hole_test_back \
-    --out data/figures/scores.jsonl
+# 3. score every hole, both sampling windows, in the hole ROI (keeps the arrays in RAM)
+cd ../.. && .venv/bin/python -m analysis.report <name> --roi 160,290,130,300 \
+    --max-frames 1600 --align-to S3_hole_test_back --out data/figures/scores_roi.jsonl
+.venv/bin/python -m analysis.report <name> --roi 160,290,130,300 --max-frames 1600 \
+    --coords analysis/coords_reference.json --align-to S3_hole_test_back \
+    --out data/figures/scores_roi.jsonl
+.venv/bin/python -m analysis.summarize data/figures/scores_roi.jsonl
 ```
 
-Full-frame raw-DN baselines: `S3_hole_test_back` 7243.5 and `S3_hole_test` 7267.9 (both
-13:19, sunlit), `S4b` 7207.5, `S5` 7201.0 (2026-11-20), `smoke_illum` 7070.1 (15:05).
-The level follows the daylight in the room, so the equilibrium check is only meaningful
-against the **most recent** session or probe of the same day: probe at 15:00 gave 7303.8
-in ROI 200–312/400–560 (a 112×160 patch, not comparable to the full-frame mean) with
-−0.7 DN/s drift. Between cycles, compare with the previous cycle's session.
+Raw-DN baselines (`analysis/equilibrium.py`: mean of the first 150 frames of `raw/`, the
+quantity the equilibrium check compares): `S3_hole_test_back` 7243.5, `S3_hole_test`
+7267.9, `S4b` 7207.5, `S5` 7201.0 (2026-11-20), and today `smoke_illum` 7176.6,
+`c01_cont20` 7273.9, `c02_cont60` 7286.0 — every new cycle within ±70 DN of the pinned
+session, so each heat started at the same sample temperature. The probe before the 240 s
+heat read 7333.1 in ROI 160–290/130–300 with 0.16 DN/s drift (a probe ROI mean is only
+comparable with other probes of that ROI). `analysis/report.py` prints `dn_baseline` as
+the mean of the first 150 **calibrated** frames (7179.3 for c01, 7199.7 for c02), a
+different quantity: do not mix the two.
 
 ## Tooling additions
 
@@ -152,4 +171,24 @@ in ROI 200–312/400–560 (a 112×160 patch, not comparable to the full-frame m
 | `analysis/report.py` | one JSON line per session and per (window, map, hole): SNR, peak, blob, pass. Scores a `fast` (30 fps) and a `tail` (decimated) window, drops frequencies above 0.42/dt, aligns with `--align-to`, `--rot`, `--shift` |
 | `analysis/equilibrium.py` | raw-DN level of probe frames and sessions, `delta_dn` against a reference, `EQUILIBRIUM`/`NOT_SETTLED` |
 | `analysis/session.py` | `den_baseline_of()` for the level check; stacks are cached in `data/.cache/` |
+
+## Planned cycles
+
+One heat per cycle, scored with the same fixed criterion, ROI 160–290/130–300, both
+coordinate sets, aligned to `S3_hole_test_back`. Lamp-on time never exceeds 300 s
+(firmware cap); between cycles the probe must show the sample back at the previous
+cycle's DN level.
+
+| id | session | excitation | on-time | span | record | probes |
+|---|---|---|---|---|---|---|
+| E3 | `c02_cont60` | `cont:60` | 60 s | 60 s | 600 s, 30 fps to frame 2100 then 3 fps | 2.8 mm diffusion |
+| E4 | `c03_cont240` | `cont:240` | 240 s | 240 s | 1200 s, 30 fps to frame 7500 then 3 fps | 5.5 mm = full wall |
+| E5 | `c04_square` | `square:8:50:480` | 240 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | same energy as E4, modulated at 0.125 Hz → lock-in |
+| E6 | `c05_train` | `train:60:60:4` | 240 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | four 60 s flashes, lower peak temperature than E4 |
+| E7 | `c06_lowsquare` | `square:20:25:480` | 120 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | long, low-power: 5 s flashes at 0.05 Hz |
+| E8 | `c07_cont10` | `cont:10` | 10 s | 10 s | 300 s, 30 fps to frame 900 then 3 fps | short intense: shallow band only |
+
+Diffusion depth for a continuous pulse of `t` s is δ ≈ sqrt(4·0.1·t/π) mm. The lock-in
+map for E5 is `lockin:freq=0.125,part=phase` over the 30 fps window (8.75 periods in
+70 s), for E7 `lockin:freq=0.05`.
 
