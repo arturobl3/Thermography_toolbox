@@ -1,0 +1,20 @@
+{
+  "comment": "Reference points in data/S3_hole_test_back. Large hole position from the operator 2026-12-02: (235,185). The blob at (261,222) is a surface defect, not a hole.",
+  "defects": [
+    {
+      "id": "large",
+      "row": 235,
+      "col": 185,
+      "radius": 6,
+      "note": "large hole, nearly through, same diameter as the 5-hole row (operator: 235,185)"
+    }
+  ],
+  "exclude": [
+    {
+      "row": 261,
+      "col": 222,
+      "radius": 9,
+      "note": "surface defect (not a hole) seen in S3_hole_test_back"
+    }
+  ]
+}
