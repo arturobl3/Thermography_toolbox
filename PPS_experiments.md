@@ -292,6 +292,12 @@ treated identically. Matched-filter SNR, best template stretch:
   heats (`c03` 2.9 vs 2.3, `c05` 2.8 vs 2.5, `c09` 3.1 vs 2.2; binomial chance ≥ 3 of 11:
   0.15, higher still since the clutter repeats between heats), h5 in 2 (chance 0.41), h4 in
   none. No value at h3–h5 reaches the known-position threshold of 4 in any heat.
+- **Stacked:** the hole-1-masked matched-filter maps of all 11 heats are summed per
+  template stretch and renormalised by their own row noise, the same procedure as the
+  blind stack. At the pins this gives h1 +50.2, h2 +14.6, h3 +1.7, h4 −0.1 and h5 +1.8,
+  against seven null pins at +0.5 to +2.1. The 9 long heats alone give h3 +2.0, h4 0.0
+  and h5 +1.4, against nulls at +0.4 to +2.4. Stacking does not lift any of them out of
+  the null, and h2 stays at 0.29–0.33 of hole 1.
 - **h2 is high in every session (+3.4 to +16.7), but it is hole 1's flank**, not a second
   hole: its value is a near-constant 0.15–0.34 of hole 1's in every session up to E11 (E12:
   0.46, explained under E12 above), including the
