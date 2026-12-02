@@ -9,8 +9,10 @@
 //   session.txt          camera settings and run summary
 //
 // `thermography --lamp-cont` and `--lamp-flash` drive the lamps only (no camera, no
-// recording) until Ctrl+C, to position the lamps and check for reflections in `preview`.
-// Flashing heats the lamps and the sample far less than continuous light.
+// recording) until Ctrl+C or for at most 5 min, to position the lamps and check for
+// reflections in `preview`. Flashing heats the lamps and the sample far less than
+// continuous light, but its 0.8 s breaks are too short to end a stretch, so it has the
+// same 5 min limit.
 
 #include <wic/calibrationdata.h>
 #include <wic/camerafinder.h>
@@ -47,8 +49,11 @@ using Clock = std::chrono::steady_clock;
 namespace {
 
 constexpr int kSensorTempRefreshFrames = 15;  // re-read sensor temperature this often
-constexpr int kMaxHeatingSec = 300;           // MAX_HEATING_SEC in pico_firmware/main.py
-constexpr int kMaxPatternSpanSec = 900;       // MAX_PATTERN_SPAN_SEC in pico_firmware/main.py
+// Lamp caps, mirroring pico_firmware/main.py so a bad schedule fails before the camera opens.
+constexpr int kMaxOnStretchSec = 300;         // MAX_ON_STRETCH_SEC: longest continuous on-time
+constexpr int kMinBreakSec = 5;               // MIN_BREAK_MS / 1000: shorter breaks don't count
+constexpr int kMaxHeatingSec = 900;           // MAX_HEATING_SEC: total on-time of one command
+constexpr int kMaxPatternSpanSec = 1800;      // MAX_PATTERN_SPAN_SEC
 constexpr int kPongGraceSec = 5;              // extra wait for "pong" after heating should end
 constexpr auto kLampReplyTimeout = std::chrono::milliseconds(1000);  // reply to lamp on/off
 constexpr auto kLampKeepalive = std::chrono::seconds(1);    // --lamp-cont: repeat "lamp on" this often
@@ -84,7 +89,8 @@ void printUsage(const char* prog) {
         << " <frame_count> <session_name> <heating_start_frame> <heating_duration_sec> [options]\n"
         << "       " << prog << " --lamp-cont | --lamp-flash\n"
         << "\n"
-        << "--lamp-cont lights the lamps continuously until Ctrl+C; --lamp-flash flashes them\n"
+        << "--lamp-cont lights the lamps continuously until Ctrl+C or for 5 min at most;\n"
+        << "--lamp-flash flashes them for as long\n"
         << "at 1 Hz (200 ms on, 800 ms off). Neither uses the camera: use them to position the\n"
         << "lamps and to check for reflections in preview. Flashing heats the lamps and the\n"
         << "sample much less than --lamp-cont. If this program stops without switching them\n"
@@ -229,9 +235,10 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
                      "heating_duration_sec must be >= 0 integers\n";
         return false;
     }
-    if (opt.heatingDurationSec > kMaxHeatingSec) {
-        std::cerr << "[ERROR] heating_duration_sec > " << kMaxHeatingSec
-                  << " s: the Pico firmware would reject it (MAX_HEATING_SEC)\n";
+    if (opt.heatingDurationSec > kMaxOnStretchSec) {
+        std::cerr << "[ERROR] heating_duration_sec > " << kMaxOnStretchSec
+                  << " s: the lamps are never on longer than that at a stretch "
+                     "(MAX_ON_STRETCH_SEC)\n";
         return false;
     }
     if (opt.rangeName != "low" && opt.rangeName != "high") {
@@ -323,6 +330,11 @@ int runLampMode(LampMode mode) {
 
     int exitCode = 0;
     while (true) {
+        if (Clock::now() - start >= std::chrono::seconds(kMaxOnStretchSec)) {
+            std::cout << "\n[INFO] " << kMaxOnStretchSec / 60
+                      << " min limit for continuous light reached." << std::endl;
+            break;
+        }
         if (mode == LampMode::Flash) {
             if (!sleepFor(kFlashOn)) break;
             if (!sendLamp(pico, "lamp off", "lamp_off")) {
@@ -384,6 +396,11 @@ struct LampSchedule {
     std::string text = "continuous";
 
     int onTimeSec() const { return pattern ? onSec * cycles : onSec; }
+    // Longest continuous on-time: off phases shorter than kMinBreakSec don't break it.
+    int longestStretchSec() const {
+        if (!pattern || offSec >= kMinBreakSec) return onSec;
+        return onSec * cycles + offSec * (cycles - 1);
+    }
     int totalSec() const { return pattern ? (onSec + offSec) * cycles : onSec; }
 
     std::string command(int frameIndex) const {
@@ -569,6 +586,13 @@ int main(int argc, char* argv[]) {
         if (!parseIllum(opt.illumSpec, schedule)) {
             std::cerr << "[ERROR] Bad --illum \"" << opt.illumSpec << "\": use cont:SEC, "
                          "square:PERIOD_S:DUTY_%:TOTAL_S or train:ON_S:OFF_S:COUNT\n";
+            return 1;
+        }
+        if (schedule.longestStretchSec() > kMaxOnStretchSec) {
+            std::cerr << "[ERROR] --illum " << schedule.text << " keeps the lamps on for "
+                      << schedule.longestStretchSec() << " s at a stretch (breaks under "
+                      << kMinBreakSec << " s don't count); the limit is " << kMaxOnStretchSec
+                      << " s (MAX_ON_STRETCH_SEC)\n";
             return 1;
         }
         if (schedule.onTimeSec() > kMaxHeatingSec) {

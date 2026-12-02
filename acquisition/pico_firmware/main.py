@@ -21,9 +21,14 @@ Commands, one per line on USB serial, sent by acquisition/camera/thermography.cp
     lamp off   relay off, reply "lamp_off". Cancels a running pattern.
     pattern stop   cancel a running pattern, reply "pattern_stopped".
 
-Safety: MAX_HEATING_SEC caps the total relay-on time of one command - a continuous
-pulse and a whole pattern - so a typo on the host cannot keep the lamps lit for
-long. Uploading this file restarts the board, and boot leaves the relay off.
+Safety: no single on-stretch may exceed MAX_ON_STRETCH_SEC (5 min) - a "ping", a
+"pulse", one "on" phase of a pattern (phases separated by less than MIN_BREAK_MS
+count as one stretch), and a "lamp on" keepalive run. Commands are checked against it
+when they arrive, and a watchdog on the relay itself switches the lamps off (reply
+"lamp_limit") if any combination of commands reaches it. MAX_HEATING_SEC caps the total relay-on time
+of one command and MAX_PATTERN_SPAN_SEC its span, so a typo on the host cannot run
+the lamps for long. Uploading this file restarts the board, and boot leaves the
+relay off.
 """
 
 import select
@@ -34,11 +39,20 @@ from machine import Pin
 
 RELAY_PIN = 15  # GPIO15 drives the lamp relay
 
-# Upper bound on the relay-on time of one command, continuous or pattern.
-MAX_HEATING_SEC = 300
+# Longest continuous relay-on time, for any command: the lamps are never on for more
+# than 5 minutes at a stretch.
+MAX_ON_STRETCH_SEC = 300
+
+# An off phase shorter than this does not end a stretch: the on phases around it count
+# as one continuous stretch.
+MIN_BREAK_MS = 5000
+
+# Upper bound on the total relay-on time of one command (a pattern of several
+# stretches, each within MAX_ON_STRETCH_SEC).
+MAX_HEATING_SEC = 900
 
 # Longest pattern the firmware accepts, from the first switch-on to the last.
-MAX_PATTERN_SPAN_SEC = 900
+MAX_PATTERN_SPAN_SEC = 1800
 
 # "lamp on" keeps the relay on only this long unless it is repeated.
 LAMP_KEEPALIVE_MS = 3000
@@ -47,8 +61,45 @@ MAX_LINE = 64  # longer input is noise; drop it
 
 PATTERN_TICK_MS = 20  # pattern timing quantum; the host's patterns are seconds-scale
 
-relay = Pin(RELAY_PIN, Pin.OUT)
-relay.off()
+class Relay:
+    """The lamp relay, tracking continuous on-stretches. A stretch starts when the relay
+    switches on after at least MIN_BREAK_MS off; a shorter break continues it. Every
+    command switches through this, so watchdog() bounds every stretch, however the
+    commands are combined."""
+
+    def __init__(self, pin):
+        self.pin = Pin(pin, Pin.OUT)
+        self.pin.off()
+        self.is_on = False
+        self.stretch_start = None  # ticks_ms when the current stretch began
+        self.off_at = None         # ticks_ms of the last switch-off
+
+    def on(self):
+        now = time.ticks_ms()
+        if not self.is_on:
+            if self.off_at is None or self.stretch_start is None or \
+                    time.ticks_diff(now, self.off_at) >= MIN_BREAK_MS:
+                self.stretch_start = now
+            self.is_on = True
+        self.pin.on()
+
+    def off(self):
+        self.pin.off()
+        if self.is_on:
+            self.off_at = time.ticks_ms()
+        self.is_on = False
+
+    def stretch_left_ms(self):
+        """Milliseconds the relay may still stay on in the current (or a resumed) stretch."""
+        now = time.ticks_ms()
+        if self.stretch_start is None:
+            return MAX_ON_STRETCH_SEC * 1000
+        if not self.is_on and time.ticks_diff(now, self.off_at) >= MIN_BREAK_MS:
+            return MAX_ON_STRETCH_SEC * 1000
+        return MAX_ON_STRETCH_SEC * 1000 - time.ticks_diff(now, self.stretch_start)
+
+
+relay = Relay(RELAY_PIN)
 
 lamp_deadline = None  # ticks_ms at which "lamp on" expires; None when not in lamp mode
 pattern = None  # dict(on_ms, off_ms, cycles, on, until) while a pattern runs
@@ -104,11 +155,22 @@ def tick_lamp_keepalive():
         print("[INFO] No keepalive from the host; lamp off")
 
 
+def watchdog():
+    """Whatever is running, switch the lamps off once a stretch reaches MAX_ON_STRETCH_SEC."""
+    if relay.is_on and relay.stretch_left_ms() <= 0:
+        cancel_pattern()
+        lamp_off()
+        print("lamp_limit")
+        print("[INFO] Lamps on for MAX_ON_STRETCH_SEC; lamp off")
+
+
 def heat(duration_sec):
-    """Keep the relay on for duration_sec, and always switch it off afterwards."""
+    """Keep the relay on for duration_sec (cut at the stretch limit), and always switch
+    it off afterwards. Blocking, so the limit is applied to the sleep itself."""
+    left_ms = relay.stretch_left_ms()
     relay.on()
     try:
-        time.sleep(duration_sec)
+        time.sleep_ms(max(0, min(duration_sec * 1000, left_ms)))
     finally:
         relay.off()
 
@@ -126,6 +188,13 @@ def parse_ints(parts, count):
         return None
 
 
+def longest_stretch_ms(on_ms, off_ms, cycles):
+    """Longest continuous on-time of a pattern: short breaks do not count as breaks."""
+    if off_ms < MIN_BREAK_MS:
+        return on_ms * cycles + off_ms * (cycles - 1)
+    return on_ms
+
+
 def handle(line):
     global lamp_deadline
     parts = line.split()
@@ -135,6 +204,10 @@ def handle(line):
     if parts[0] == "lamp":
         cancel_pattern()  # manual control cancels a running pattern
         if len(parts) == 2 and parts[1] == "on":
+            if relay.stretch_left_ms() <= 0:
+                lamp_off()
+                print("error")  # the stretch limit is reached; leave them off for a while
+                return
             relay.on()
             lamp_deadline = time.ticks_add(time.ticks_ms(), LAMP_KEEPALIVE_MS)
             print("lamp_on")
@@ -160,6 +233,9 @@ def handle(line):
         if on_ms < 10 or off_ms < 0 or cycles < 1:
             print("error")
             return
+        if longest_stretch_ms(on_ms, off_ms, cycles) > MAX_ON_STRETCH_SEC * 1000:
+            print("error")  # one stretch would exceed 5 min of continuous light
+            return
         if on_ms * cycles > MAX_HEATING_SEC * 1000:
             print("error")
             return
@@ -176,7 +252,7 @@ def handle(line):
 
     if parts[0] == "pulse":
         values = parse_ints(parts[1:], 1) if len(parts) == 2 else None
-        if values is None or values[0] < 10 or values[0] > MAX_HEATING_SEC * 1000:
+        if values is None or values[0] < 10 or values[0] > MAX_ON_STRETCH_SEC * 1000:
             print("error")
             return
         if pattern is not None:
@@ -198,7 +274,7 @@ def handle(line):
         print("error")
         return
     frame_index, duration_sec = values
-    if not 0 < duration_sec <= MAX_HEATING_SEC:
+    if not 0 < duration_sec <= MAX_ON_STRETCH_SEC:
         print("error")
         return
     lamp_deadline = None  # a heating pulse ends with the relay off
@@ -225,6 +301,7 @@ def main():
                 buf = ""
         step_pattern()
         tick_lamp_keepalive()
+        watchdog()
 
 
 main()

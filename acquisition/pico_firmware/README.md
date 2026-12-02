@@ -21,7 +21,7 @@ ping <frame_index> <duration_sec> <duration_sec>
 - Turns the relay on for `duration_sec` seconds, turns it off, then replies `pong`.
 - `frame_index` is only logged.
 - `duration_sec` appears twice because `thermography.cpp` sends it twice; only the first value is used.
-- Durations must be between 1 and `MAX_HEATING_SEC` (300 s by default, set in `main.py`).
+- Durations must be between 1 and `MAX_ON_STRETCH_SEC` (300 s, set in `main.py`).
 - A malformed or out-of-range command gets the reply `error`, and the relay is left off.
 - Lines that don't start with `ping` or `lamp` are ignored.
 
@@ -42,8 +42,19 @@ lamp off
 
 - `lamp on` switches the relay on and replies `lamp_on`; `lamp off` switches it off and replies `lamp_off`. Anything else after `lamp` gets `error`.
 - `lamp on` is a **keepalive**: if it isn't repeated within `LAMP_KEEPALIVE_MS` (3 s), the Pico switches the relay off by itself and prints `[INFO] No keepalive from the host; lamp off`. A crashed host program or a pulled cable can't leave the lamps on.
-- `thermography --lamp-cont` sends `lamp on` every second until Ctrl+C, then `lamp off`.
-- `thermography --lamp-flash` flashes the lamps at 1 Hz: `lamp on`, 200 ms, `lamp off`, 800 ms, until Ctrl+C. The short pulses heat the lamps and the sample much less, and every `lamp on` refreshes the keepalive deadline, so a host that dies leaves the relay off within 3 s.
+- `thermography --lamp-cont` sends `lamp on` every second until Ctrl+C or for 5 min at most, then `lamp off`.
+- `thermography --lamp-flash` flashes the lamps at 1 Hz: `lamp on`, 200 ms, `lamp off`, 800 ms, until Ctrl+C or for 5 min at most. The short pulses heat the lamps and the sample much less, and every `lamp on` refreshes the keepalive deadline, so a host that dies leaves the relay off within 3 s.
+
+## Lamp limits
+
+The lamps are never on for more than 5 minutes at a stretch:
+
+- `MAX_ON_STRETCH_SEC = 300`: the longest continuous on-time. Off phases shorter than `MIN_BREAK_MS` (5 s) don't break a stretch, so `pattern 200000 1000 2` counts as one 401 s stretch and is refused. `ping` and `pulse` longer than this get `error`.
+- A watchdog on the relay itself enforces the same limit whatever combination of commands caused it (a pattern followed at once by `lamp on`, a keepalive held too long): it switches the relay off, cancels any pattern and prints `lamp_limit`. A `lamp on` sent then gets `error` until the lamps have been off for 5 s.
+- `MAX_HEATING_SEC = 900`: total on-time of one command (a pattern of several stretches).
+- `MAX_PATTERN_SPAN_SEC = 1800`: longest pattern from first switch-on to last.
+
+`thermography` checks `--illum` against the same numbers before it opens the camera.
 
 ## Serial port
 
