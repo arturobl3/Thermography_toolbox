@@ -51,11 +51,21 @@ def freqs_for(dt: float) -> list[float]:
     return [f for f in FREQS if f < 0.42 * nyquist]
 
 
-def window_specs(dt: float, max_maps: int) -> list[str]:
-    specs = [f"ppt:part=phase,freq={f:g}" for f in freqs_for(dt)[:max_maps]]
-    freqs = freqs_for(dt)
-    if len(freqs) > 1:
-        specs.append(f"ppt:part=amp,freq={freqs[1]:g}")
+def window_specs(dt: float, max_maps: int, n_frames: int) -> list[str]:
+    """Map specs for one window.
+
+    A phase at f is only meaningful over at least ~1.2 periods, so the short fast
+    window gets the high frequencies. The amplitude at sub-period f is still a usable
+    cooling-rate map, which is why amp keeps the low ones: on c01_cont20 the large hole
+    reached SNR +3.4 with a 121 px blob 1 px off nominal on `ppt:part=amp,freq=0.01`
+    scored on 10 s of cooling.
+    """
+    span = n_frames * dt
+    usable = freqs_for(dt)
+    phase = [f for f in usable if f >= 1.2 / span]
+    amp = [f for f in usable if f >= 0.08 / span]
+    specs = [f"ppt:part=phase,freq={f:g}" for f in phase[:max_maps]]
+    specs += [f"ppt:part=amp,freq={f:g}" for f in amp[:2]]
     return specs + list(BASE_MAPS)
 
 
@@ -160,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for wname, (lo, hi) in windows(session.frames, fast_frames, args.max_frames).items():
             dt = dt_fast if wname == "fast" else dt_slow
-            specs = manual or window_specs(dt, args.max_maps)
+            specs = manual or window_specs(dt, args.max_maps, hi - lo)
             window = stack[lo:hi]
             for spec in specs:
                 defect_map = M.build(spec, window, dt=dt)

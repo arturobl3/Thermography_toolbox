@@ -31,10 +31,16 @@ class Session:
 
     @property
     def dt(self) -> float:
-        """Mean frame period in seconds, from frames.csv."""
+        """Median frame period in seconds of the selected rows, from frames.csv.
+
+        The median, not the mean: a session recorded with --every mixes 30 fps rows and
+        decimated rows, and its mean period describes neither. Scored windows are chosen
+        inside one sampling regime, so the median is the period that applies to them.
+        """
         if self.n_frames < 2:
             return 1.0 / 30.0
-        return float(self.frames.time_s.iloc[-1] - self.frames.time_s.iloc[0]) / (self.n_frames - 1)
+        t = self.frames.time_s.to_numpy(dtype=float)
+        return float(np.median(np.diff(t)))
 
     @property
     def lamp_frames(self) -> np.ndarray:
@@ -69,16 +75,32 @@ def den_baseline_of(dir: str | Path, n: int = 150) -> float:
     return float(load_stack(Path(dir), "raw", n_frames=n).mean())
 
 
-def frame_paths(dir: Path, key: str) -> list[Path]:
+def frame_number(path: Path) -> int:
+    digits = "".join(ch for ch in path.stem if ch.isdigit())
+    return int(digits) if digits else -1
+
+
+def numbered_frames(dir: Path, key: str) -> list[tuple[int, Path]]:
+    """(frame number, path) of the files in a session subfolder, by number.
+
+    The numbers are the grab indices thermography wrote, which is what the rows of
+    frames.csv refer to. With --every they are not consecutive, so a stack and its
+    metadata rows must be selected by number, never by position.
+    """
     folder = dir / key
     if not folder.is_dir():
         raise FileNotFoundError(f"{dir} has no {key}/ folder")
+    return sorted(((frame_number(p), p) for p in folder.iterdir() if p.is_file()))
 
-    def num(p: Path) -> int:
-        digits = "".join(ch for ch in p.stem if ch.isdigit())
-        return int(digits) if digits else -1
 
-    return sorted((p for p in folder.iterdir() if p.is_file()), key=num)
+def pick(items: list[tuple[int, Path]], frames: tuple[int, int] | None, n_frames: int | None):
+    """Items whose frame number lies in `frames`, truncated to `n_frames`."""
+    if frames is not None:
+        lo, hi = frames
+        items = [(n, p) for n, p in items if lo <= n < hi]
+    if n_frames is not None:
+        items = items[:n_frames]
+    return items
 
 
 def load_stack(
@@ -90,22 +112,21 @@ def load_stack(
 ) -> np.ndarray:
     """Load (T, h, w) float32 from a session subfolder.
 
-    roi = (row0, row1, col0, col1) of the full 512x640 frame. frames = [start, stop).
+    roi = (row0, row1, col0, col1) of the full 512x640 frame. frames = grab-index
+    range [start, stop), applied to the frame numbers of the files on disk.
     """
     if key not in KEYS:
         raise ValueError(f"key must be one of {sorted(KEYS)}")
-    paths = frame_paths(dir, key)
-    start, stop = (0, len(paths)) if frames is None else (frames[0], min(frames[1], len(paths)))
-    if n_frames is not None:
-        stop = min(stop, start + n_frames)
-    paths = paths[start:stop]
-    if not paths:
-        raise FileNotFoundError(f"no frames in {dir / key}")
+    items = pick(numbered_frames(dir, key), frames, n_frames)
+    if not items:
+        raise FileNotFoundError(f"no frames in {dir / key} for frames={frames}")
+    numbers = [n for n, _ in items]
+    paths = [p for _, p in items]
 
     height, width = 512, 640
     if np.fromfile(paths[0], dtype=KEYS[key]).size != height * width:
         raise ValueError(f"{paths[0]} is not {height * width} samples of {KEYS[key].__name__}")
-    cache = Path("data/.cache") / f"{Path(dir).name}_{key}_{roi}_{start}_{stop}.npy"
+    cache = Path("data/.cache") / f"{Path(dir).name}_{key}_{roi}_{numbers[0]}-{numbers[-1]}x{len(numbers)}.npy"
     if cache.exists():
         return np.load(cache)
     rows = (roi[1] - roi[0]) if roi else height
@@ -127,13 +148,15 @@ def open_session(
     roi: tuple[int, int, int, int] | None = None,
     frames: tuple[int, int] | None = None,
 ) -> tuple[Session, np.ndarray]:
-    """Metadata plus the requested stack."""
+    """Metadata plus the requested stack; rows of frames.csv match rows of the stack."""
     dir = Path(dir).resolve()
-    paths = frame_paths(dir, key)
-    start, stop = (0, len(paths)) if frames is None else (frames[0], min(frames[1], len(paths)))
+    numbers = [n for n, _ in pick(numbered_frames(dir, key), frames, None)]
     csv = dir / "frames.csv"
-    all_frames = pd.read_csv(csv) if csv.exists() else pd.DataFrame({"frame": np.arange(len(paths))})
-    keep = all_frames[(all_frames.frame >= start) & (all_frames.frame < stop)].reset_index(drop=True)
+    if csv.exists():
+        all_frames = pd.read_csv(csv)
+        keep = all_frames[all_frames.frame.isin(numbers)].reset_index(drop=True)
+    else:
+        keep = pd.DataFrame({"frame": numbers})
     meta = read_meta(dir)
     stack = load_stack(dir, key, roi=roi, frames=frames)
     session = Session(
