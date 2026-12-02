@@ -100,6 +100,7 @@ Typical scoring call:
 | E5 | `c04_square` (2026-12-02 15:32) | `square:8:50:480` (4 s on / 4 s off, 60 cycles), lamps on frames 1–14291, 0.55 m, ROI 160–290/130–300 | 27000 grabs / 4590 saved: 70 s at 30 fps then 830 s at 3 fps, 900 s total; on-time 240 s in a 480 s span | mod window (30 fps rows 0–2100) `lockin:freq=0.125,part=amp` | +1.96 | +3.34 (`tsr`) | −3.47 (`lockin re`) | +3.32 (`tsr`) | +1.34 | **+3.88** (`lockin` amp, 0.125 Hz) | 0/5. Lock-in at the modulation frequency is the cleanest map of the campaign: the lamp stripes are DC, so the large hole stands out as a round compact blob at (238,186) and the surface defect at (262,224), while the row band (200, 180–250) shows **nothing** – figure `data/figures/c04_mod_lockin.png`. Row holes reach 1.96–3.47 with peaks 10.0–16.5 px off and band 1.0–2.0 → plateaus again, so E4's energy delivered through a modulated 240 s also probes 5.5 mm and returns no hole signal. Control band +1.82: on amplitude-type maps the band statistic runs lower than on contrast maps (the threshold is calibrated on the latter). Cooling tail (`data/figures/c04_tail.png`) has no defect-scale feature in the row band. Alignment 23σ, shift (0,2) – weakest so far. |
 | E6 | `c05_train` (2026-12-02 15:48) | `train:60:60:4` (four 60 s flashes), lamps on frames 1–12591, 0.55 m, ROI 160–290/130–300 | 27000 grabs / 4590 saved: 70 s at 30 fps then 830 s at 3 fps, 900 s total; on-time 240 s in a 480 s span | tail `pct:comp=1` / mod `ppt:part=amp,freq=0.01` | +2.44 | **+4.72** | +3.88 | +3.44 | +1.45 | **−4.00 PASS-compact** (`pct:comp=1`) | 0/5, **best control of the campaign**: the large hole passes all rules (band −3.96, peak 2.2 px off, blob 121 px) on `pct:comp=1` over the first flash. h2 reaches +4.72 with the blob 4.0 px off nominal and band +2.20 → 0.3 short of rule 3; h4 +3.44 (7.1 px off, band +1.72) likewise; h3 +3.88/band +3.24 is compact but its peak lands on h2's nominal (17.5 px off). Every peak of the row sits on **row 195–196** at cols 164 / 198 / 238 – spacing 36–40 px, not the 17 px pitch of the drilled row, so these are three features, not five holes. Four 60 s flashes (240 s on-time, ΔT lower-peaked than E4) give the same verdict: nothing defect-scale at the drilled row. |
 | E7 | `c06_lowsquare` (2026-12-02 16:07) | `square:20:25:480` (5 s on / 15 s off, 24 pulses at 0.05 Hz), lamps on frames 1–13950, 0.55 m, ROI 160–290/130–300 | 27000 grabs / 4590 saved: 70 s at 30 fps then 830 s at 3 fps, 900 s total; on-time 120 s in a 480 s span | mod window (30 fps rows 0–2100) `lockin:freq=0.05,part=amp` | +2.96 | +4.47 (tail `pct`) | +3.68 | +3.22 | +1.85 | **+5.78 PASS-compact** | **Best control of the campaign**: +5.78, band +3.13, peak (238,188) 4.2 px off, blob 158 px, matched 4.51. The lowest modulation frequency gives the cleanest map (σ 1.75e3, `data/figures/c06_mod_lockin.png`): a round compact blob at the large hole, one at the surface defect, and **nothing compact in the row band**. On that same map h2 (+3.20, peak 4.0 px off) and h4 (+3.09, 5.4 px off) pass rules 1–2 – the best-centred hole passes of the campaign – with band +1.38 / +1.23 and 308–320 px blobs, i.e. plateaus ~20 px wide, not 12 px holes; their peaks are again (196,198) and (195,235), row 195–196, 37 px apart. 120 s on-time spread over 24 × 5 s flashes keeps the surface cool (gate probe afterwards +74.6 DN, the lowest of the campaign) and δ(120 s) = 3.9 mm, so the deepest hole is probed above its depth. |
+| E8 | `c07_cont10` (2026-12-02 16:23) | `cont:10`, lamps on frames 1–301, 0.55 m, ROI 160–290/130–300 | 9000 grabs / 1710 saved: 30 s at 30 fps then 270 s at 3 fps, 300 s total | 20 windows/maps, best `tail/ppt:part=amp,freq=0.005` | −2.68 | −3.13 | **+3.30** | +2.80 | −2.15 | −2.99 (`rate:t0=300,t1=900`) | 0/5 compact. h3 passes rules 1–2 on `pct:comp=1` (peak (196,214), 4.1 px off, blob 325 px, band +1.84 → rule 3 fails). The control misses rule 1 by 0.01 (−2.99, band −2.05, 4.2 px off, matched 2.46): with 10 s of lamps, δ = 1.13 mm, even the large hole is under-probed – the expected floor, and a useful negative: the criterion does not manufacture a detection where the diffusion depth cannot reach. Row peaks again on row 196–197. |
 
 E0 conclusions: (i) the criterion is calibrated against a known-visible and a
 known-invisible defect in the same data; (ii) long excitation (≈240 s) plus a long
@@ -128,6 +129,57 @@ only the broad illumination gradient (the blue edge at col < 165 is the copper t
 the pinned row coordinates have never been confirmed by a visible thermal feature; the
 240 s cycle (δ = 5.5 mm = the whole wall) is the decisive test, and if blobs appear in
 that band their positions will be read off and the coordinates refined.
+
+## Campaign verdict (2026-12-02)
+
+Nine acquisitions scored under the four rules — E0 (existing 20 s), E1 (2 s), E2 (20 s),
+E3 (60 s), E4 (240 s continuous), E5 (8 s square at 50 %, 240 s on-time), E6 (four 60 s
+flashes),
+E7 (0.05 Hz square, 120 s on-time), E8 (10 s). Per cycle: the 30 fps window, the
+decimated 3 fps tail, and PPT phase/amplitude, PCT components, TSR, HOS, DMD, contrast,
+rate, logslope, peak, lock-in at the modulation frequency (≈14–20 maps each, all in
+`data/figures/scores_*.jsonl`). **No cycle gives a single compact pass on the drilled
+row: 0/5 every time**, and no parameter choice changes that.
+
+The controls behave as designed, which is what makes the negative believable:
+
+| cycle | control (large hole) | rule |
+|---|---|---|
+| E0 `S3_hole_test_back` | +5.22 / band +6.18 (`contrast`) | all 4 |
+| E3 `c01_cont20` | +3.41 / +3.85 (`ppt:amp` 0.01) | all 4 |
+| E6 `c05_train` | −4.00 / −3.96 (`pct:comp=1`) | all 4 |
+| E7 `c06_lowsquare` | +5.78 / +3.13 (`lockin` 0.05 Hz, matched 4.51) | all 4 |
+| E2 `c02_cont60` | −4.40 / −2.57 (`contrast`) | 1–2 |
+| E4 `c03_cont240` | −3.40 / −2.49 (`contrast`) | 1–2 |
+| E5 `c04_square` | +3.88 / +1.82 (`lockin` 0.125 Hz) | 1–2 |
+| E8 `c07_cont10` | −2.99 / −2.05 (`rate`) | fails rule 1 by 0.01, δ = 1.13 mm: under-probed |
+
+Every row-hole peak in every cycle lands on **row 195–197**, at columns **164, 198,
+235–238** — spacing 36–40 px, not the 17 px pitch of the drilled row. Three features,
+not five, sitting on a ~60 px plateau whose band SNR never reaches 2.5; no map produces
+a hole-scale blob at any of the five pinned positions. The maps of the long cycles
+(E4 `c03_fast_holes.png`, E5 `c04_mod_lockin.png`, E7 `c06_mod_lockin.png`) show compact
+round blobs only at the large hole (238,186) and at the surface defect the operator
+flagged, (262,225) — that defect is the sample's strongest repeatable sub-surface
+response, and it passes in E4/E5/E6/E7.
+
+Conclusion on this sample, this lamp geometry at 0.55 m, under this criterion: the
+drilled row produces no detectable thermal contrast at any excitation from 2 s to 240 s
+of on-time, continuous or modulated.
+
+Next steps, by expected payoff:
+
+1. **Settle the row geometry.** The peaks on row 195–197 with a 37 px pitch say the
+   pinned row/pitch are wrong. The drilling drawing, or a photograph of the drilled face
+   with a scale, fixes it in one step; then the pins move and the plateau's edges become
+   interpretable.
+2. **Contact temperature during a long heat.** A thermocouple on the row gives the real
+   surface ΔT: the camera's high percentiles saturate on reflector pixels, so ΔT is only
+   trustworthy at the median.
+3. **More energy.** E4/E7 reach δ 3.9–5.5 mm; the deepest holes are 4.2 mm. Two 240 s
+   flashes (`train:240:240:2`, within `MAX_HEATING_SEC = 300`) put δ at 7.8 mm.
+4. **Emissivity.** The copper-tape edges and lamp reflections dominate every map
+   background; a matte coating would remove the structure the plane fit has to survive.
 
 ## Acquisition implemented (2026-12-02)
 
@@ -211,8 +263,8 @@ cycle's DN level.
 | E4 | `c03_cont240` | `cont:240` | 240 s | 240 s | 1200 s, 30 fps to frame 7500 then 3 fps | 5.5 mm = full wall |
 | E5 | `c04_square` | `square:8:50:480` | 240 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | same energy as E4, modulated at 0.125 Hz → lock-in. **Recorded 15:32, scored (E5 row above): 0/5** |
 | E6 | `c05_train` | `train:60:60:4` | 240 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | four 60 s flashes, lower peak temperature than E4. **Recording from 15:48** |
-| E7 | `c06_lowsquare` | `square:20:25:480` | 120 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | long, low-power: 5 s flashes at 0.05 Hz |
-| E8 | `c07_cont10` | `cont:10` | 10 s | 10 s | 300 s, 30 fps to frame 900 then 3 fps | short intense: shallow band only |
+| E7 | `c06_lowsquare` | `square:20:25:480` | 120 s | 480 s | 900 s, 30 fps to frame 2100 then 3 fps | long, low-power: 5 s flashes at 0.05 Hz. **Recorded 16:07, scored (E7 row): 0/5, control +5.78 compact** |
+| E8 | `c07_cont10` | `cont:10` | 10 s | 10 s | 300 s, 30 fps to frame 900 then 3 fps | short intense: shallow band only. **Recorded 16:23, scored (E8 row): 0/5, control −2.99** |
 
 Diffusion depth for a continuous pulse of `t` s is δ ≈ sqrt(4·0.1·t/π) mm. The lock-in
 map for E5 is `lockin:freq=0.125,part=phase` over the 30 fps window (8.75 periods in
