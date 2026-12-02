@@ -1,0 +1,46 @@
+[project]
+name = "thermography-toolbox"
+version = "0.1.0"
+description = "Pulse-thermography acquisition and analysis (PPT, PCT, TSR, HOS, DMD)"
+readme = "README.md"
+authors = [
+    { name = "Arturo Burguete Lopez", email = "arturo.burguetelopez@pixeltra.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "ipympl>=0.10.0",
+    "jupyter>=1.1.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pywavelets>=1.10.0",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+]
+
+# torch comes in two builds; pick one per machine:
+#   uv sync                                   CPU build (default, small)
+#   uv sync --no-default-groups --group gpu   CUDA build, for a machine with an NVIDIA GPU
+[dependency-groups]
+cpu = ["torch>=2.15.0"]
+gpu = ["torch>=2.15.0"]
+
+[tool.uv]
+default-groups = ["cpu"]
+conflicts = [[{ group = "cpu" }, { group = "gpu" }]]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", group = "cpu" }]  # the gpu group uses PyPI's CUDA build
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+# The importable package is pulse_method/ in the repo root (Konrad's code, not src/).
+[tool.uv.build-backend]
+module-name = "pulse_method"
+module-root = ""
