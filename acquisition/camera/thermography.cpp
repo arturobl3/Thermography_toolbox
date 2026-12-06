@@ -2,9 +2,10 @@
 // halogen lamps through the Pico relay (acquisition/pico_firmware).
 //
 // Output: <repo>/data/<session_name>/ (or --data-dir <dir>/<session_name>/)
-//   raw/<n>.bin          uint16  raw sensor counts
-//   calibrated/<n>.bin   uint16  counts after the license calibration
-//   temperature/<n>.bin  float32 degrees C
+//   calibrated/<n>.bin   uint16  counts after the license calibration (the only output
+//                                by default; --save adds the two below)
+//   raw/<n>.bin          uint16  raw sensor counts                       (--save raw,...)
+//   temperature/<n>.bin  float32 degrees C, biased up to ~-8 C           (--save ...,temperature)
 //   frames.csv           frame, time_s, sensor_temp_c, lamp_on (one row per frame)
 //   session.txt          camera settings and run summary
 //
@@ -77,10 +78,13 @@ struct Options {
     std::string illumSpec;              // --illum: cont:SEC | square:PERIOD:DUTY:TOTAL | train:ON:OFF:COUNT
     int fastFrames = 0;                 // --fast: frames saved every frame; after them, decimate (0 = all)
     int everyN = 1;                     // --every: save one of every N frames after --fast
-    bool probe = false;                 // --probe: no recording, print raw DN statistics per frame
+    bool probe = false;                 // --probe: no recording, print calibrated DN statistics per frame
     int probeFrames = 60;
     int probeRoi[4] = {0, 0, 0, 0};     // --roi row0,row1,col0,col1 (0,0,0,0 = whole frame)
-    std::string probeDump;              // --dump: write the last raw frame here
+    std::string probeDump;              // --dump: write the last calibrated frame here
+    bool saveRaw = false;               // --save: which outputs to write per saved frame
+    bool saveCalibrated = true;
+    bool saveTemperature = false;
 };
 
 void printUsage(const char* prog) {
@@ -116,12 +120,15 @@ void printUsage(const char* prog) {
         << "  --every <n>         After --fast, save one of every n-th frame: long cooling tails\n"
         << "                      at a low rate, e.g. --fast 9000 --every 10 keeps 30 fps for the\n"
         << "                      first 300 s and 3 fps for the rest.\n"
+        << "  --save <list>       Outputs written per saved frame, comma-separated from\n"
+        << "                      calibrated, raw, temperature (default: calibrated, 0.66 MB per\n"
+        << "                      frame; all three take 2.6 MB).\n"
         << "  --probe [frames]    No recording: set the camera up (license, range, lens, manual\n"
-        << "                      NUC, no shutter cycle) and print raw DN statistics per frame, so\n"
-        << "                      the sample's brightness level can be checked between heats.\n"
-        << "                      Default 60 frames. Options --roi and --dump apply to it.\n"
+        << "                      NUC, no shutter cycle) and print calibrated DN statistics per\n"
+        << "                      frame, so the sample's brightness level can be checked between\n"
+        << "                      heats. Default 60 frames. Options --roi and --dump apply to it.\n"
         << "  --roi r0,r1,c0,c1   Probe region (rows/columns of the 512x640 frame).\n"
-        << "  --dump <file.bin>   Probe: write the last raw frame (uint16) to this file.\n"
+        << "  --dump <file.bin>   Probe: write the last calibrated frame (uint16) to this file.\n"
         << "\n"
         << "heating_duration_sec = 0 records without heating.\n";
 }
@@ -159,7 +166,7 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
             continue;
         }
         if (arg == "--illum" || arg == "--fast" || arg == "--every" || arg == "--roi" ||
-            arg == "--dump") {
+            arg == "--dump" || arg == "--save") {
             if (i + 1 >= argc) {
                 std::cerr << "[ERROR] " << arg << " needs a value\n";
                 return false;
@@ -167,6 +174,28 @@ bool parseArgs(int argc, char* argv[], Options& opt) {
             const std::string value = argv[++i];
             if (arg == "--illum") opt.illumSpec = value;
             if (arg == "--dump") opt.probeDump = value;
+            if (arg == "--save") {
+                opt.saveRaw = opt.saveCalibrated = opt.saveTemperature = false;
+                size_t pos = 0;
+                while (pos <= value.size()) {
+                    const size_t comma = value.find(',', pos);
+                    const std::string token =
+                        value.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+                    if (token == "raw") {
+                        opt.saveRaw = true;
+                    } else if (token == "calibrated") {
+                        opt.saveCalibrated = true;
+                    } else if (token == "temperature") {
+                        opt.saveTemperature = true;
+                    } else {
+                        std::cerr << "[ERROR] --save takes calibrated, raw and/or temperature, "
+                                     "comma-separated; got '" << token << "'\n";
+                        return false;
+                    }
+                    if (comma == std::string::npos) break;
+                    pos = comma + 1;
+                }
+            }
             if (arg == "--fast" && !parseInt(value, opt.fastFrames)) {
                 std::cerr << "[ERROR] --fast needs an integer\n";
                 return false;
@@ -465,9 +494,10 @@ bool parseIllum(const std::string& spec, LampSchedule& schedule) {
     return false;
 }
 
-// --probe: the sample's brightness in raw DN, for the checks between heats. No session
-// folder and no shutter cycle, so it is quick; camera setup as for a recording except
-// the flat-field, which would cost 5 s and is not needed to watch a level.
+// --probe: the sample's brightness in calibrated DN (the counts a recording saves), for
+// the checks between heats. No session folder and no shutter cycle, so it is quick;
+// camera setup as for a recording except the flat-field, which would cost 5 s and is not
+// needed to watch a level.
 int runProbe(const Options& opt) {
     wic::LicenseFile license(opt.licensePath.c_str());
     if (!license.isOk()) {
@@ -505,6 +535,13 @@ int runProbe(const Options& opt) {
     if (r1 <= r0 || r1 > height) r1 = height;
     if (c1 <= c0 || c1 > width) c1 = width;
 
+    auto sensorRead = wic->getCameraTemperature(wic::CameraTemperature::SensorTemp);
+    if (!sensorRead.isOk()) {
+        std::cerr << "[ERROR] Could not read the sensor temperature the calibration needs.\n";
+        return 4;
+    }
+    double sensorTempC = sensorRead.result;
+
     auto grabber = wic->frameGrabber();
     grabber->setup();
     std::vector<uint16_t> buffer(static_cast<size_t>(width) * height);
@@ -520,6 +557,11 @@ int runProbe(const Options& opt) {
             std::cerr << "[ERROR] Frame grabber error at probe frame " << frame << "\n";
             return 6;
         }
+        if (frame % kSensorTempRefreshFrames == 0) {
+            auto s = wic->getCameraTemperature(wic::CameraTemperature::SensorTemp);
+            if (s.isOk()) sensorTempC = s.result;
+        }
+        wic->calibrateRawInplace(buffer.data(), buffer.size(), sensorTempC);
         values.clear();
         double sum = 0.0;
         uint16_t lo = 65535, hi = 0;
@@ -702,9 +744,15 @@ int main(int argc, char* argv[]) {
     }
 
     // --- Create the session folder and its metadata ---
-    fs::create_directories(rootDir / "raw");
-    fs::create_directories(rootDir / "calibrated");
-    fs::create_directories(rootDir / "temperature");
+    if (opt.saveRaw) fs::create_directories(rootDir / "raw");
+    if (opt.saveCalibrated) fs::create_directories(rootDir / "calibrated");
+    if (opt.saveTemperature) fs::create_directories(rootDir / "temperature");
+    std::string savedOutputs;
+    for (const auto& [on, name] : {std::pair{opt.saveCalibrated, "calibrated"},
+                                   std::pair{opt.saveRaw, "raw"},
+                                   std::pair{opt.saveTemperature, "temperature"}}) {
+        if (on) savedOutputs += (savedOutputs.empty() ? "" : ",") + std::string(name);
+    }
 
     std::ofstream sessionTxt(rootDir / "session.txt");
     sessionTxt << "started: " << localTimestamp() << "\n"
@@ -725,7 +773,8 @@ int main(int argc, char* argv[]) {
                << "illum: " << schedule.text << "\n"
                << "lamp_on_time_sec: " << schedule.onTimeSec() << "\n"
                << "fast_frames: " << fastFrames << "\n"
-               << "every_n: " << opt.everyN << "\n";
+               << "every_n: " << opt.everyN << "\n"
+               << "saved: " << savedOutputs << "\n";
     sessionTxt.flush();
 
     std::ofstream framesCsv(rootDir / "frames.csv");
@@ -805,15 +854,20 @@ int main(int argc, char* argv[]) {
         const bool saveThis = (frame < fastFrames) || ((frame - fastFrames) % opt.everyN == 0);
         if (saveThis) {
             const std::string name = std::to_string(frame) + ".bin";
-            bool ok = writeBinary(rootDir / "raw" / name, buffer.data(), frameBytes);
+            bool ok = true;
+            if (opt.saveRaw) ok = writeBinary(rootDir / "raw" / name, buffer.data(), frameBytes);
             wic->calibrateRawInplace(buffer.data(), buffer.size(), sensorTempC);
-            ok = writeBinary(rootDir / "calibrated" / name, buffer.data(), frameBytes) && ok;
-            for (size_t i = 0; i < buffer.size(); ++i) {
-                temperatures[i] = static_cast<float>(wic::rawToCelsius(buffer[i], tempRes));
+            if (opt.saveCalibrated) {
+                ok = writeBinary(rootDir / "calibrated" / name, buffer.data(), frameBytes) && ok;
             }
-            ok = writeBinary(rootDir / "temperature" / name, temperatures.data(),
-                             temperatures.size() * sizeof(float)) &&
-                 ok;
+            if (opt.saveTemperature) {
+                for (size_t i = 0; i < buffer.size(); ++i) {
+                    temperatures[i] = static_cast<float>(wic::rawToCelsius(buffer[i], tempRes));
+                }
+                ok = writeBinary(rootDir / "temperature" / name, temperatures.data(),
+                                 temperatures.size() * sizeof(float)) &&
+                     ok;
+            }
             if (!ok) {
                 std::cerr << "[ERROR] Could not write frame " << frame << " (disk full?).\n";
                 exitCode = 8;

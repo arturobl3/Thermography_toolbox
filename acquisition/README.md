@@ -95,11 +95,13 @@ Everything goes to `data/<session_name>/` in the repo root, or to `<data-dir>/<s
 
 | File | Content | dtype |
 |---|---|---|
-| `raw/<n>.bin` | Raw sensor counts | `uint16` |
-| `calibrated/<n>.bin` | Counts after the license calibration (sensor temperature refreshed every 15 frames) | `uint16` |
-| `temperature/<n>.bin` | Temperature in °C | `float32` |
+| `calibrated/<n>.bin` | Counts after the license calibration (sensor temperature refreshed every 15 frames). The only frame output by default (0.66 MB per frame, ~20 MB/s at 30 fps) | `uint16` |
+| `raw/<n>.bin` | Raw sensor counts. Only with `--save raw,...` | `uint16` |
+| `temperature/<n>.bin` | Temperature in °C, biased by up to −8 °C. Only with `--save ...,temperature` | `float32` |
 | `frames.csv` | `frame, time_s, sensor_temp_c, lamp_on`: one row per frame. `time_s` is when the frame arrived; `lamp_on` is accurate to about one frame | text |
-| `session.txt` | Command, camera settings (range, lens, NUC mode, FFC reference temperature), measured fps and heating result | text |
+| `session.txt` | Command, camera settings (range, lens, NUC mode, FFC reference temperature), which outputs were saved (`saved:`), measured fps and heating result | text |
+
+`--save calibrated,raw,temperature` writes all three, as every session before 2026-12-06 did (2.6 MB per frame). The analysis needs only `calibrated/`.
 
 Even with the license, the camera's calibration is off by several °C at the low end of the range (see `thermal_bandpass/Docs/camera_control.md`). Changes in temperature over time are reliable; absolute values are not.
 
@@ -116,7 +118,7 @@ from pulse_method.toolbox_pulse import thermograms
 session = Path("data/d1_cooldown").resolve()   # run from the repo root; loadfrombinfiles does not expand "~"
 analyzer = thermograms(height=512, width=640)
 data = analyzer.loadfrombinfiles(str(session / "calibrated"))                     # uint16
-temp = analyzer.loadfrombinfiles(str(session / "temperature"), dtype=np.float32)
+temp = analyzer.loadfrombinfiles(str(session / "temperature"), dtype=np.float32)  # only if saved
 frames = pd.read_csv(session / "frames.csv")       # real time axis and heating window
 heating = frames[frames.lamp_on == 1].frame         # frames recorded while the lamps were on
 ```

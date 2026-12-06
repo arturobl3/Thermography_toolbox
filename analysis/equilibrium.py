@@ -1,15 +1,17 @@
-"""Thermal equilibrium between heats: the sample's brightness in raw DN.
+"""Thermal equilibrium between heats: the sample's brightness in calibrated DN.
 
 The camera's absolute °C is biased by about -8 °C, so the level that shows whether the
-sample has cooled back down is the raw sensor value, not the temperature channel. The
-lamps leave the sample warm for minutes; starting the next heat too early compares
-experiments from different starting temperatures.
+sample has cooled back down is the calibrated count (the license calibration with the
+sensor temperature, no conversion to °C), not the temperature channel. The lamps leave
+the sample warm for minutes; starting the next heat too early compares experiments from
+different starting temperatures.
 
     .venv/bin/python -m analysis.equilibrium /tmp/probe.bin            # one probe frame
     .venv/bin/python -m analysis.equilibrium data/c01_cont20 ...        # sessions
     .venv/bin/python -m analysis.equilibrium --ref data/d1_cooldown /tmp/probe.bin
 
-`--probe` writes a raw uint16 frame (`thermography --probe 60 --dump /tmp/probe.bin`);
+`--probe` writes a calibrated uint16 frame (`thermography --probe 60 --dump /tmp/probe.bin`;
+before 2026-12-06 it wrote a raw frame, so compare old probes with raw baselines only);
 this prints its mean/median DN, and with `--ref` the difference against that session's
 baseline, which is the number to watch: within about +-150 DN of the reference the
 sample is back to its previous state.
@@ -32,7 +34,7 @@ TOLERANCE_DN = 150.0
 def frame_stats(path: Path) -> dict:
     data = np.fromfile(path, dtype=np.uint16)
     if data.size != HEIGHT * WIDTH:
-        raise SystemExit(f"{path}: {data.size} samples, expected {HEIGHT * WIDTH} (raw uint16 frame)")
+        raise SystemExit(f"{path}: {data.size} samples, expected {HEIGHT * WIDTH} (uint16 frame)")
     return {
         "kind": "probe_frame",
         "file": str(path),

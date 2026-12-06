@@ -50,8 +50,8 @@ class Session:
         return self.frames.loc[self.frames.lamp_on == 1, "frame"].to_numpy()
 
     def den_baseline(self, n: int = 150) -> float:
-        """Mean raw DN over the first n frames: the license-free, drift-tracked
-        brightness level used to judge thermal equilibrium."""
+        """Mean calibrated DN over the first n frames: the brightness level used to
+        judge thermal equilibrium (see den_baseline_of)."""
         return den_baseline_of(self.dir, n)
 
 
@@ -70,9 +70,16 @@ def read_meta(dir: Path) -> dict:
 
 
 def den_baseline_of(dir: str | Path, n: int = 150) -> float:
-    """Mean raw DN over the first n frames of a session: the brightness level that
-    shows whether the sample is back at its previous temperature."""
-    return float(load_stack(Path(dir), "raw", n_frames=n).mean())
+    """Mean DN over the first n frames of a session: the brightness level that shows
+    whether the sample is back at its previous temperature.
+
+    Calibrated counts, the same quantity thermography --probe prints and dumps (since
+    2026-12-06 recordings save only calibrated/ by default). They track the raw level
+    (slope ~1.1 over the PPS sessions) without the camera's sensor-temperature drift.
+    Falls back to raw/ only for a session without calibrated/."""
+    dir = Path(dir)
+    key = "calibrated" if (dir / "calibrated").is_dir() else "raw"
+    return float(load_stack(dir, key, n_frames=n).mean())
 
 
 def frame_number(path: Path) -> int:
