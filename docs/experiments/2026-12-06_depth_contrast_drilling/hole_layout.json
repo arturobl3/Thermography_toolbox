@@ -1,0 +1,632 @@
+{
+ "frame": "data/geometry/2026-12-06_straight_on.bin",
+ "scale_px_per_mm": 3.5334598362421685,
+ "inner_circle_px": [
+  -217.80855931,
+  294.26796281,
+  359.49506531
+ ],
+ "outer_circle_px": [
+  -223.4961881,
+  292.4203961,
+  454.01621332
+ ],
+ "margin_mm": 8.0,
+ "spacing_mm": {
+  "3": 10.0,
+  "2": 8.0,
+  "1": 6.0,
+  "0.5": 5.0
+ },
+ "coords": "px = frame (row, col); front_mm = (x right, y down) from the frame's top-left, camera view; back_mm = the same mirrored left-right (back face seen from behind)",
+ "holes": [
+  {
+   "id": "D3-T",
+   "diameter_mm": 3.0,
+   "ligament_mm": "thru",
+   "row": "outer",
+   "phi_deg": -34.01,
+   "px": [
+    129.4,
+    54.3
+   ],
+   "front_mm": [
+    15.37,
+    36.63
+   ],
+   "back_mm": [
+    165.76,
+    36.63
+   ]
+  },
+  {
+   "id": "D3-L1",
+   "diameter_mm": 3.0,
+   "ligament_mm": 1.0,
+   "row": "outer",
+   "phi_deg": -29.25,
+   "px": [
+    148.0,
+    84.4
+   ],
+   "front_mm": [
+    23.88,
+    41.87
+   ],
+   "back_mm": [
+    157.25,
+    41.87
+   ]
+  },
+  {
+   "id": "D3-L3",
+   "diameter_mm": 3.0,
+   "ligament_mm": 3.0,
+   "row": "outer",
+   "phi_deg": -24.5,
+   "px": [
+    163.9,
+    115.9
+   ],
+   "front_mm": [
+    32.8,
+    46.39
+   ],
+   "back_mm": [
+    148.33,
+    46.39
+   ]
+  },
+  {
+   "id": "D3-L0.25",
+   "diameter_mm": 3.0,
+   "ligament_mm": 0.25,
+   "row": "outer",
+   "phi_deg": -19.74,
+   "px": [
+    177.2,
+    148.6
+   ],
+   "front_mm": [
+    42.06,
+    50.16
+   ],
+   "back_mm": [
+    139.07,
+    50.16
+   ]
+  },
+  {
+   "id": "D3-L2",
+   "diameter_mm": 3.0,
+   "ligament_mm": 2.0,
+   "row": "outer",
+   "phi_deg": -14.99,
+   "px": [
+    187.8,
+    182.3
+   ],
+   "front_mm": [
+    51.6,
+    53.14
+   ],
+   "back_mm": [
+    129.52,
+    53.14
+   ]
+  },
+  {
+   "id": "D3-L0.5",
+   "diameter_mm": 3.0,
+   "ligament_mm": 0.5,
+   "row": "outer",
+   "phi_deg": -10.23,
+   "px": [
+    195.5,
+    216.8
+   ],
+   "front_mm": [
+    61.36,
+    55.32
+   ],
+   "back_mm": [
+    119.77,
+    55.32
+   ]
+  },
+  {
+   "id": "D3-L1.5",
+   "diameter_mm": 3.0,
+   "ligament_mm": 1.5,
+   "row": "outer",
+   "phi_deg": -5.48,
+   "px": [
+    200.3,
+    251.8
+   ],
+   "front_mm": [
+    71.26,
+    56.69
+   ],
+   "back_mm": [
+    109.87,
+    56.69
+   ]
+  },
+  {
+   "id": "D3-L0.75",
+   "diameter_mm": 3.0,
+   "ligament_mm": 0.75,
+   "row": "outer",
+   "phi_deg": -0.72,
+   "px": [
+    202.2,
+    287.1
+   ],
+   "front_mm": [
+    81.24,
+    57.23
+   ],
+   "back_mm": [
+    99.88,
+    57.23
+   ]
+  },
+  {
+   "id": "D1-T",
+   "diameter_mm": 1.0,
+   "ligament_mm": "thru",
+   "row": "outer",
+   "phi_deg": 24.01,
+   "px": [
+    165.4,
+    465.6
+   ],
+   "front_mm": [
+    131.78,
+    46.82
+   ],
+   "back_mm": [
+    49.35,
+    46.82
+   ]
+  },
+  {
+   "id": "D1-L1",
+   "diameter_mm": 1.0,
+   "ligament_mm": 1.0,
+   "row": "outer",
+   "phi_deg": 21.15,
+   "px": [
+    173.6,
+    446.1
+   ],
+   "front_mm": [
+    126.24,
+    49.12
+   ],
+   "back_mm": [
+    54.89,
+    49.12
+   ]
+  },
+  {
+   "id": "D1-L3",
+   "diameter_mm": 1.0,
+   "ligament_mm": 3.0,
+   "row": "outer",
+   "phi_deg": 18.3,
+   "px": [
+    180.7,
+    426.1
+   ],
+   "front_mm": [
+    120.59,
+    51.15
+   ],
+   "back_mm": [
+    60.53,
+    51.15
+   ]
+  },
+  {
+   "id": "D1-L0.25",
+   "diameter_mm": 1.0,
+   "ligament_mm": 0.25,
+   "row": "outer",
+   "phi_deg": 15.45,
+   "px": [
+    186.9,
+    405.8
+   ],
+   "front_mm": [
+    114.85,
+    52.89
+   ],
+   "back_mm": [
+    66.27,
+    52.89
+   ]
+  },
+  {
+   "id": "D1-L2",
+   "diameter_mm": 1.0,
+   "ligament_mm": 2.0,
+   "row": "outer",
+   "phi_deg": 12.59,
+   "px": [
+    192.0,
+    385.3
+   ],
+   "front_mm": [
+    109.03,
+    54.34
+   ],
+   "back_mm": [
+    72.1,
+    54.34
+   ]
+  },
+  {
+   "id": "D1-L0.5",
+   "diameter_mm": 1.0,
+   "ligament_mm": 0.5,
+   "row": "outer",
+   "phi_deg": 9.74,
+   "px": [
+    196.1,
+    364.5
+   ],
+   "front_mm": [
+    103.14,
+    55.5
+   ],
+   "back_mm": [
+    77.98,
+    55.5
+   ]
+  },
+  {
+   "id": "D1-L1.5",
+   "diameter_mm": 1.0,
+   "ligament_mm": 1.5,
+   "row": "outer",
+   "phi_deg": 6.89,
+   "px": [
+    199.2,
+    343.5
+   ],
+   "front_mm": [
+    97.21,
+    56.37
+   ],
+   "back_mm": [
+    83.92,
+    56.37
+   ]
+  },
+  {
+   "id": "D1-L0.75",
+   "diameter_mm": 1.0,
+   "ligament_mm": 0.75,
+   "row": "outer",
+   "phi_deg": 4.03,
+   "px": [
+    201.2,
+    322.4
+   ],
+   "front_mm": [
+    91.24,
+    56.94
+   ],
+   "back_mm": [
+    89.89,
+    56.94
+   ]
+  },
+  {
+   "id": "D2-T",
+   "diameter_mm": 2.0,
+   "ligament_mm": "thru",
+   "row": "inner",
+   "phi_deg": -29.96,
+   "px": [
+    118.1,
+    100.6
+   ],
+   "front_mm": [
+    28.48,
+    33.44
+   ],
+   "back_mm": [
+    152.65,
+    33.44
+   ]
+  },
+  {
+   "id": "D2-L1",
+   "diameter_mm": 2.0,
+   "ligament_mm": 1.0,
+   "row": "inner",
+   "phi_deg": -25.78,
+   "px": [
+    131.4,
+    125.6
+   ],
+   "front_mm": [
+    35.55,
+    37.18
+   ],
+   "back_mm": [
+    145.58,
+    37.18
+   ]
+  },
+  {
+   "id": "D2-L3",
+   "diameter_mm": 2.0,
+   "ligament_mm": 3.0,
+   "row": "inner",
+   "phi_deg": -21.6,
+   "px": [
+    142.7,
+    151.5
+   ],
+   "front_mm": [
+    42.87,
+    40.39
+   ],
+   "back_mm": [
+    138.25,
+    40.39
+   ]
+  },
+  {
+   "id": "D2-L0.25",
+   "diameter_mm": 2.0,
+   "ligament_mm": 0.25,
+   "row": "inner",
+   "phi_deg": -17.43,
+   "px": [
+    152.2,
+    178.1
+   ],
+   "front_mm": [
+    50.41,
+    43.06
+   ],
+   "back_mm": [
+    130.71,
+    43.06
+   ]
+  },
+  {
+   "id": "D2-L2",
+   "diameter_mm": 2.0,
+   "ligament_mm": 2.0,
+   "row": "inner",
+   "phi_deg": -13.25,
+   "px": [
+    159.6,
+    205.4
+   ],
+   "front_mm": [
+    58.13,
+    45.18
+   ],
+   "back_mm": [
+    123.0,
+    45.18
+   ]
+  },
+  {
+   "id": "D2-L0.5",
+   "diameter_mm": 2.0,
+   "ligament_mm": 0.5,
+   "row": "inner",
+   "phi_deg": -9.07,
+   "px": [
+    165.1,
+    233.1
+   ],
+   "front_mm": [
+    65.97,
+    46.73
+   ],
+   "back_mm": [
+    115.15,
+    46.73
+   ]
+  },
+  {
+   "id": "D2-L1.5",
+   "diameter_mm": 2.0,
+   "ligament_mm": 1.5,
+   "row": "inner",
+   "phi_deg": -4.9,
+   "px": [
+    168.5,
+    261.2
+   ],
+   "front_mm": [
+    73.91,
+    47.7
+   ],
+   "back_mm": [
+    107.21,
+    47.7
+   ]
+  },
+  {
+   "id": "D2-L0.75",
+   "diameter_mm": 2.0,
+   "ligament_mm": 0.75,
+   "row": "inner",
+   "phi_deg": -0.72,
+   "px": [
+    169.9,
+    289.4
+   ],
+   "front_mm": [
+    81.9,
+    48.09
+   ],
+   "back_mm": [
+    99.22,
+    48.09
+   ]
+  },
+  {
+   "id": "D0.5-T",
+   "diameter_mm": 0.5,
+   "ligament_mm": "thru",
+   "row": "inner",
+   "phi_deg": 22.31,
+   "px": [
+    140.9,
+    441.5
+   ],
+   "front_mm": [
+    124.94,
+    39.88
+   ],
+   "back_mm": [
+    56.19,
+    39.88
+   ]
+  },
+  {
+   "id": "D0.5-L1",
+   "diameter_mm": 0.5,
+   "ligament_mm": 1.0,
+   "row": "inner",
+   "phi_deg": 19.7,
+   "px": [
+    147.3,
+    425.0
+   ],
+   "front_mm": [
+    120.27,
+    41.68
+   ],
+   "back_mm": [
+    60.86,
+    41.68
+   ]
+  },
+  {
+   "id": "D0.5-L3",
+   "diameter_mm": 0.5,
+   "ligament_mm": 3.0,
+   "row": "inner",
+   "phi_deg": 17.09,
+   "px": [
+    152.8,
+    408.2
+   ],
+   "front_mm": [
+    115.53,
+    43.25
+   ],
+   "back_mm": [
+    65.6,
+    43.25
+   ]
+  },
+  {
+   "id": "D0.5-L0.25",
+   "diameter_mm": 0.5,
+   "ligament_mm": 0.25,
+   "row": "inner",
+   "phi_deg": 14.48,
+   "px": [
+    157.6,
+    391.2
+   ],
+   "front_mm": [
+    110.71,
+    44.61
+   ],
+   "back_mm": [
+    70.41,
+    44.61
+   ]
+  },
+  {
+   "id": "D0.5-L2",
+   "diameter_mm": 0.5,
+   "ligament_mm": 2.0,
+   "row": "inner",
+   "phi_deg": 11.87,
+   "px": [
+    161.7,
+    374.0
+   ],
+   "front_mm": [
+    105.85,
+    45.75
+   ],
+   "back_mm": [
+    75.28,
+    45.75
+   ]
+  },
+  {
+   "id": "D0.5-L0.5",
+   "diameter_mm": 0.5,
+   "ligament_mm": 0.5,
+   "row": "inner",
+   "phi_deg": 9.26,
+   "px": [
+    164.9,
+    356.6
+   ],
+   "front_mm": [
+    100.93,
+    46.67
+   ],
+   "back_mm": [
+    80.19,
+    46.67
+   ]
+  },
+  {
+   "id": "D0.5-L1.5",
+   "diameter_mm": 0.5,
+   "ligament_mm": 1.5,
+   "row": "inner",
+   "phi_deg": 6.65,
+   "px": [
+    167.3,
+    339.1
+   ],
+   "front_mm": [
+    95.98,
+    47.36
+   ],
+   "back_mm": [
+    85.15,
+    47.36
+   ]
+  },
+  {
+   "id": "D0.5-L0.75",
+   "diameter_mm": 0.5,
+   "ligament_mm": 0.75,
+   "row": "inner",
+   "phi_deg": 4.03,
+   "px": [
+    169.0,
+    321.6
+   ],
+   "front_mm": [
+    91.0,
+    47.83
+   ],
+   "back_mm": [
+    90.12,
+    47.83
+   ]
+  }
+ ]
+}

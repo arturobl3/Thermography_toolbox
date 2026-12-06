@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="181.126mm" height="144.900mm" viewBox="0 0 181.126 144.900">
+<g id="EDGES" inkscape:groupmode="layer" inkscape:label="EDGES" fill="none" stroke="#0000ff" stroke-width="0.1">
+<path d="M 2.349 0.012 A 101.740 101.740 0 0 0 164.212 0.012"/>
+<path d="M 0.080 35.106 A 128.491 128.491 0 0 0 181.115 19.427"/>
+</g>
+<g id="HOLES" inkscape:groupmode="layer" inkscape:label="HOLES" fill="none" stroke="#000000" stroke-width="0.1">
+<circle cx="15.367" cy="36.621" r="1.500"/>
+<circle cx="23.886" cy="41.885" r="1.500"/>
+<circle cx="32.801" cy="46.385" r="1.500"/>
+<circle cx="42.055" cy="50.149" r="1.500"/>
+<circle cx="51.592" cy="53.149" r="1.500"/>
+<circle cx="61.356" cy="55.328" r="1.500"/>
+<circle cx="71.262" cy="56.687" r="1.500"/>
+<circle cx="81.252" cy="57.224" r="1.500"/>
+<circle cx="131.769" cy="46.810" r="0.500"/>
+<circle cx="126.250" cy="49.130" r="0.500"/>
+<circle cx="120.590" cy="51.140" r="0.500"/>
+<circle cx="114.845" cy="52.894" r="0.500"/>
+<circle cx="109.043" cy="54.338" r="0.500"/>
+<circle cx="103.157" cy="55.498" r="0.500"/>
+<circle cx="97.214" cy="56.375" r="0.500"/>
+<circle cx="91.242" cy="56.941" r="0.500"/>
+<circle cx="28.471" cy="33.423" r="1.000"/>
+<circle cx="35.546" cy="37.187" r="1.000"/>
+<circle cx="42.876" cy="40.385" r="1.000"/>
+<circle cx="50.404" cy="43.074" r="1.000"/>
+<circle cx="58.130" cy="45.168" r="1.000"/>
+<circle cx="65.969" cy="46.725" r="1.000"/>
+<circle cx="73.922" cy="47.687" r="1.000"/>
+<circle cx="81.903" cy="48.083" r="1.000"/>
+<circle cx="124.948" cy="39.876" r="0.250"/>
+<circle cx="120.279" cy="41.687" r="0.250"/>
+<circle cx="115.524" cy="43.244" r="0.250"/>
+<circle cx="110.713" cy="44.602" r="0.250"/>
+<circle cx="105.845" cy="45.763" r="0.250"/>
+<circle cx="100.921" cy="46.668" r="0.250"/>
+<circle cx="95.968" cy="47.347" r="0.250"/>
+<circle cx="91.016" cy="47.828" r="0.250"/>
+</g>
+<g id="CROSSES" inkscape:groupmode="layer" inkscape:label="CROSSES" fill="none" stroke="#ff0000" stroke-width="0.1">
+<line x1="13.867" y1="36.621" x2="16.867" y2="36.621"/>
+<line x1="15.367" y1="35.121" x2="15.367" y2="38.121"/>
+<line x1="22.386" y1="41.885" x2="25.386" y2="41.885"/>
+<line x1="23.886" y1="40.385" x2="23.886" y2="43.385"/>
+<line x1="31.301" y1="46.385" x2="34.301" y2="46.385"/>
+<line x1="32.801" y1="44.885" x2="32.801" y2="47.885"/>
+<line x1="40.555" y1="50.149" x2="43.555" y2="50.149"/>
+<line x1="42.055" y1="48.649" x2="42.055" y2="51.649"/>
+<line x1="50.092" y1="53.149" x2="53.092" y2="53.149"/>
+<line x1="51.592" y1="51.649" x2="51.592" y2="54.649"/>
+<line x1="59.856" y1="55.328" x2="62.856" y2="55.328"/>
+<line x1="61.356" y1="53.828" x2="61.356" y2="56.828"/>
+<line x1="69.762" y1="56.687" x2="72.762" y2="56.687"/>
+<line x1="71.262" y1="55.187" x2="71.262" y2="58.187"/>
+<line x1="79.752" y1="57.224" x2="82.752" y2="57.224"/>
+<line x1="81.252" y1="55.724" x2="81.252" y2="58.724"/>
+<line x1="131.269" y1="46.810" x2="132.269" y2="46.810"/>
+<line x1="131.769" y1="46.310" x2="131.769" y2="47.310"/>
+<line x1="125.750" y1="49.130" x2="126.750" y2="49.130"/>
+<line x1="126.250" y1="48.630" x2="126.250" y2="49.630"/>
+<line x1="120.090" y1="51.140" x2="121.090" y2="51.140"/>
+<line x1="120.590" y1="50.640" x2="120.590" y2="51.640"/>
+<line x1="114.345" y1="52.894" x2="115.345" y2="52.894"/>
+<line x1="114.845" y1="52.394" x2="114.845" y2="53.394"/>
+<line x1="108.543" y1="54.338" x2="109.543" y2="54.338"/>
+<line x1="109.043" y1="53.838" x2="109.043" y2="54.838"/>
+<line x1="102.657" y1="55.498" x2="103.657" y2="55.498"/>
+<line x1="103.157" y1="54.998" x2="103.157" y2="55.998"/>
+<line x1="96.714" y1="56.375" x2="97.714" y2="56.375"/>
+<line x1="97.214" y1="55.875" x2="97.214" y2="56.875"/>
+<line x1="90.742" y1="56.941" x2="91.742" y2="56.941"/>
+<line x1="91.242" y1="56.441" x2="91.242" y2="57.441"/>
+<line x1="27.471" y1="33.423" x2="29.471" y2="33.423"/>
+<line x1="28.471" y1="32.423" x2="28.471" y2="34.423"/>
+<line x1="34.546" y1="37.187" x2="36.546" y2="37.187"/>
+<line x1="35.546" y1="36.187" x2="35.546" y2="38.187"/>
+<line x1="41.876" y1="40.385" x2="43.876" y2="40.385"/>
+<line x1="42.876" y1="39.385" x2="42.876" y2="41.385"/>
+<line x1="49.404" y1="43.074" x2="51.404" y2="43.074"/>
+<line x1="50.404" y1="42.074" x2="50.404" y2="44.074"/>
+<line x1="57.130" y1="45.168" x2="59.130" y2="45.168"/>
+<line x1="58.130" y1="44.168" x2="58.130" y2="46.168"/>
+<line x1="64.969" y1="46.725" x2="66.969" y2="46.725"/>
+<line x1="65.969" y1="45.725" x2="65.969" y2="47.725"/>
+<line x1="72.922" y1="47.687" x2="74.922" y2="47.687"/>
+<line x1="73.922" y1="46.687" x2="73.922" y2="48.687"/>
+<line x1="80.903" y1="48.083" x2="82.903" y2="48.083"/>
+<line x1="81.903" y1="47.083" x2="81.903" y2="49.083"/>
+<line x1="124.698" y1="39.876" x2="125.198" y2="39.876"/>
+<line x1="124.948" y1="39.626" x2="124.948" y2="40.126"/>
+<line x1="120.029" y1="41.687" x2="120.529" y2="41.687"/>
+<line x1="120.279" y1="41.437" x2="120.279" y2="41.937"/>
+<line x1="115.274" y1="43.244" x2="115.774" y2="43.244"/>
+<line x1="115.524" y1="42.994" x2="115.524" y2="43.494"/>
+<line x1="110.463" y1="44.602" x2="110.963" y2="44.602"/>
+<line x1="110.713" y1="44.352" x2="110.713" y2="44.852"/>
+<line x1="105.595" y1="45.763" x2="106.095" y2="45.763"/>
+<line x1="105.845" y1="45.513" x2="105.845" y2="46.013"/>
+<line x1="100.671" y1="46.668" x2="101.171" y2="46.668"/>
+<line x1="100.921" y1="46.418" x2="100.921" y2="46.918"/>
+<line x1="95.718" y1="47.347" x2="96.218" y2="47.347"/>
+<line x1="95.968" y1="47.097" x2="95.968" y2="47.597"/>
+<line x1="90.766" y1="47.828" x2="91.266" y2="47.828"/>
+<line x1="91.016" y1="47.578" x2="91.016" y2="48.078"/>
+</g>
+<g id="LABELS" inkscape:groupmode="layer" inkscape:label="LABELS" fill="none" stroke="#008000" stroke-width="0.1">
+<text x="13.405" y="39.529" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">T</text>
+<text x="22.173" y="44.930" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1</text>
+<text x="31.339" y="49.575" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">3</text>
+<text x="40.879" y="53.453" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.25</text>
+<text x="50.687" y="56.520" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">2</text>
+<text x="60.737" y="58.768" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.5</text>
+<text x="70.917" y="60.172" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1.5</text>
+<text x="81.199" y="60.729" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.75</text>
+<text x="132.802" y="49.097" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">T</text>
+<text x="127.134" y="51.454" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1</text>
+<text x="121.376" y="53.519" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">3</text>
+<text x="115.522" y="55.295" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.25</text>
+<text x="109.566" y="56.782" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">2</text>
+<text x="103.565" y="57.966" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.5</text>
+<text x="97.512" y="58.851" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1.5</text>
+<text x="91.401" y="59.435" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.75</text>
+<text x="29.975" y="30.835" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">T</text>
+<text x="36.857" y="34.475" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1</text>
+<text x="43.987" y="37.603" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">3</text>
+<text x="51.307" y="40.197" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.25</text>
+<text x="58.815" y="42.257" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">2</text>
+<text x="66.454" y="43.764" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.5</text>
+<text x="74.163" y="44.708" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1.5</text>
+<text x="81.939" y="45.090" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.75</text>
+<text x="124.086" y="37.802" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">T</text>
+<text x="119.515" y="39.557" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1</text>
+<text x="114.869" y="41.102" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">3</text>
+<text x="110.157" y="42.434" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.25</text>
+<text x="105.390" y="43.550" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">2</text>
+<text x="100.577" y="44.448" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.5</text>
+<text x="95.728" y="45.125" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1.5</text>
+<text x="90.835" y="45.583" font-size="1.800" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.75</text>
+<text x="42.916" y="64.155" font-size="2.500" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">3 mm holes, 10 mm apart</text>
+<text x="57.558" y="32.135" font-size="2.500" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">2 mm holes, 8 mm apart</text>
+<text x="115.097" y="66.263" font-size="2.500" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">1 mm holes, 6 mm apart</text>
+<text x="105.442" y="33.039" font-size="2.500" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#008000" stroke="none">0.5 mm holes, 5 mm apart</text>
+</g>
+<g id="GUIDES" inkscape:groupmode="layer" inkscape:label="GUIDES" fill="none" stroke="#a0a0a0" stroke-width="0.1">
+<polygon points="0.000,0.000 181.126,0.000 181.126,144.900 0.000,144.900"/>
+<line x1="24.925" y1="21.699" x2="9.058" y2="42.002"/>
+<line x1="126.278" y1="30.566" x2="137.060" y2="53.201"/>
+<polygon points="3.868,18.853 4.330,19.300 4.794,19.744 5.261,20.186 5.731,20.625 6.203,21.062 6.677,21.496 7.154,21.927 7.633,22.355 8.114,22.781 8.599,23.204 9.085,23.624 9.574,24.042 10.065,24.456 10.558,24.868 11.054,25.277 11.552,25.684 12.053,26.087 12.556,26.488 13.061,26.886 13.568,27.280 14.077,27.672 14.589,28.062 15.103,28.448 13.127,31.091 12.599,30.694 12.072,30.293 11.548,29.890 11.026,29.484 10.506,29.074 9.989,28.662 9.474,28.247 8.961,27.829 8.451,27.408 7.943,26.984 7.438,26.557 6.935,26.127 6.434,25.695 5.936,25.260 5.440,24.822 4.947,24.381 4.457,23.937 3.968,23.490 3.483,23.041 3.000,22.589 2.519,22.135 2.041,21.677 1.566,21.217"/>
+<text x="10.953" y="21.932" font-size="2.000" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#a0a0a0" stroke="none">tape ~15 mm</text>
+<polygon points="142.548,34.149 143.477,33.571 144.400,32.983 145.318,32.386 146.229,31.781 147.135,31.167 148.035,30.544 148.929,29.913 149.817,29.272 150.699,28.624 151.574,27.967 152.443,27.301 153.306,26.627 154.162,25.945 155.011,25.255 155.854,24.556 156.689,23.850 157.518,23.135 158.340,22.413 159.156,21.682 159.964,20.944 160.764,20.198 161.558,19.444 162.344,18.682 164.651,21.042 163.842,21.825 163.025,22.601 162.201,23.369 161.370,24.129 160.531,24.881 159.685,25.624 158.832,26.360 157.972,27.087 157.105,27.806 156.231,28.516 155.350,29.218 154.462,29.911 153.568,30.596 152.667,31.273 151.760,31.940 150.846,32.599 149.926,33.249 149.000,33.890 148.068,34.521 147.129,35.144 146.185,35.758 145.235,36.363 144.279,36.959"/>
+<text x="151.336" y="24.995" font-size="2.000" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#a0a0a0" stroke="none">tape ~25.54 mm</text>
+<text x="90.563" y="6.000" font-size="3.000" font-family="sans-serif" text-anchor="middle" dominant-baseline="central" fill="#a0a0a0" stroke="none">FRONT face (heated, camera side) - do not engrave</text>
+</g>
+</svg>
