@@ -51,8 +51,8 @@ depths, in a separate region of the ring):
 
 Code for this run: `analysis/pps_ring/` (ring-specific) on top of `analysis/` (`band`,
 `regress`, `physics`, `inject`, `equilibrium`). Outputs: `data/figures/pps_ring/`. Raw
-recordings: `data/<session>/{raw,calibrated}`. The `temperature/` copies were deleted on
-2026-12-06 (the analysis reads `calibrated/`, and `raw/` for equilibrium).
+recordings: `data/<session>/calibrated`. The `temperature/` and `raw/` copies were deleted on
+2026-12-06: the analysis and the equilibrium check read `calibrated/` only.
 
 ---
 
