@@ -123,10 +123,11 @@ void printUsage(const char* prog) {
         << "  --save <list>       Outputs written per saved frame, comma-separated from\n"
         << "                      calibrated, raw, temperature (default: calibrated, 0.66 MB per\n"
         << "                      frame; all three take 2.6 MB).\n"
-        << "  --probe [frames]    No recording: set the camera up (license, range, lens, manual\n"
-        << "                      NUC, no shutter cycle) and print calibrated DN statistics per\n"
-        << "                      frame, so the sample's brightness level can be checked between\n"
-        << "                      heats. Default 60 frames. Options --roi and --dump apply to it.\n"
+        << "  --probe [frames]    No recording: set the camera up as for a recording (license,\n"
+        << "                      range, lens, manual NUC, startup flat-field) and print\n"
+        << "                      calibrated DN statistics per frame, so the sample's brightness\n"
+        << "                      level can be checked between heats. Default 60 frames.\n"
+        << "                      Options --roi and --dump apply to it.\n"
         << "  --roi r0,r1,c0,c1   Probe region (rows/columns of the 512x640 frame).\n"
         << "  --dump <file.bin>   Probe: write the last calibrated frame (uint16) to this file.\n"
         << "\n"
@@ -495,9 +496,10 @@ bool parseIllum(const std::string& spec, LampSchedule& schedule) {
 }
 
 // --probe: the sample's brightness in calibrated DN (the counts a recording saves), for
-// the checks between heats. No session folder and no shutter cycle, so it is quick;
-// camera setup as for a recording except the flat-field, which would cost 5 s and is not
-// needed to watch a level.
+// the checks between heats. No session folder; camera setup exactly as for a recording,
+// including its startup flat-field correction (~5 s with the shutter closed). The level
+// shifts with every flat-field (by 161 DN once, scene unchanged), so a probe without one
+// would compare a different correction with the recording's baseline.
 int runProbe(const Options& opt) {
     wic::LicenseFile license(opt.licensePath.c_str());
     if (!license.isOk()) {
@@ -520,6 +522,15 @@ int runProbe(const Options& opt) {
     }
     if (!wic->setNUCUpdateMode(wic::NUCUpdateModes::Manual).isOk()) {
         std::cerr << "[ERROR] Failed to set manual NUC mode.\n";
+        return 4;
+    }
+    if (wic->setIntegratedNUCUpdateFrames(wic::IntegratedNUCUpdateFrames::Frames16) !=
+        wic::ResponseStatus::Ok) {
+        std::cerr << "[ERROR] Failed to set integrated NUC frames.\n";
+        return 4;
+    }
+    double ffcAnchorC = NAN;
+    if (!runFlatField(wic, ffcAnchorC)) {
         return 4;
     }
     auto resolution = wic->getResolution();
@@ -595,7 +606,8 @@ int runProbe(const Options& opt) {
     meanOfMeans /= static_cast<double>(n ? n : 1);
     std::cout << "PROBE_SUMMARY frames=" << n << " roi=" << r0 << "," << r1 << "," << c0 << "," << c1
               << " mean=" << std::fixed << std::setprecision(1) << meanOfMeans
-              << " drift_dn=" << std::setprecision(2) << (lastHalf - firstHalf) << std::endl;
+              << " drift_dn=" << std::setprecision(2) << (lastHalf - firstHalf)
+              << " ffc_reference_temp_c=" << std::setprecision(2) << ffcAnchorC << std::endl;
 
     if (!opt.probeDump.empty()) {
         const size_t bytes = static_cast<size_t>(width) * height * sizeof(uint16_t);

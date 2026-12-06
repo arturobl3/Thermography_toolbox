@@ -26,7 +26,7 @@ source /opt/pleora/ebus_sdk/Ubuntu-22.04-x86_64/bin/set_puregev_env.sh   # every
 
 cd acquisition/camera && cmake -S . -B build && cmake --build build
 ./build/thermography <frames> <session> <heating_start_frame> <heating_sec> [--illum cont:SEC|square:PERIOD:DUTY:TOTAL|train:ON:OFF:COUNT] [--fast N] [--every n] [--save calibrated,raw,temperature] [--range low|high] [--nuc manual|auto] [--license f] [--data-dir d]
-./build/thermography --probe 60 --dump /tmp/probe.bin          # camera setup + calibrated DN stats, no recording
+./build/thermography --probe 60 --dump /tmp/probe.bin          # camera setup + startup FFC + calibrated DN stats, no recording
 ./build/thermography --help
 
 cd acquisition/pico_firmware && uv sync
@@ -46,6 +46,7 @@ The detailed reference is `Docs/camera_control.md` in `arturobl3/thermal_bandpas
 - The order of calls matters: `findAndConnect(LicenseFile)` → `doDefaultWICSettings` → `setRangeAndLens(Low, "019mm")` → `getCurrentTemperatureResolution()`. The last call must come after the range is set.
 - **Never switch range mid-session.** Low (−25…120 °C) is correct; samples stay below about 60 °C.
 - **NUC:** use Manual mode plus one flat-field correction at startup: set the shutter reference temperature to the mean of sensor and housing temperature, close the shutter and verify, `doNUCUpdate(Long)`, reopen and verify, with a 2 s settle after each move. In Auto mode the shutter closes on its own mid-recording, and every NUC shifts the absolute level by about 1–2 °C.
+- **Equilibrium check between heats** (`--probe` + `analysis.equilibrium`, ±150 DN): the probe runs the same startup flat-field as a recording, because every flat-field shifts the calibrated level (161 DN once, scene unchanged). Warm the camera up first (~10 min connected, e.g. `preview`): just after a long idle the level wandered by ~200 DN over 5 min; warm, probes agree within ±10–20 DN and a probe matched the recording before it within +34 DN (2026-12-06).
 - Even with the license, absolute temperatures are biased by up to about −8 °C at the low end of the range. Changes over time are reliable.
 - Don't call `doCameraReset()`; it's equivalent to cutting power and leaves the camera in an unpredictable state. The `WIC` object must only be used from one thread.
 
