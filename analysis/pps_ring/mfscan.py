@@ -1,8 +1,8 @@
-"""Matched-filter scan of sessions: texture-free residual (analysis.regress), the
+"""Matched-filter scan of sessions: texture-free residual (analysis.pps_ring.regress), the
 control's residual curve as template stretched in time, band SNR per stretch.
 
-    .venv/bin/python -m analysis.mfscan c03_cont240 c09_train150 ... \
-        [--out data/figures/band/mfscan.jsonl] [--template-from SESSION]
+    .venv/bin/python -m analysis.pps_ring.mfscan c03_cont240 c09_train150 ... \
+        [--out data/figures/pps_ring/mfscan.jsonl] [--template-from SESSION]
 
 Per session and stretch it records the control's SNR, the SNR at every candidate in
 --candidates (col:d), and the location-free search along the row band (d 6..20),
@@ -19,10 +19,10 @@ from pathlib import Path
 import numpy as np
 
 from analysis import band as B
-from analysis import bandscan as BS
-from analysis import regress as RG
+from analysis.pps_ring import bandscan as BS
+from analysis.pps_ring import regr as RG
 
-NPZ = Path("data/figures/band/regr")
+NPZ = Path("data/figures/pps_ring/regr")
 
 
 def run(name: str, candidates: list[tuple[int, int]], template=None):

@@ -15,7 +15,7 @@ and every comparison is made **along a band row** (fixed d), never across it:
 3. noise: robust sigma of F over all columns of the same band rows (d +- 2), with
    the candidate holes excluded. SNR = F / noise.
 
-    python -m analysis.band c03_cont240           # geometry + per-time-bin hole SNRs
+Used by analysis.regress and the campaign scripts (analysis.pps_ring); no CLI of its own.
 """
 
 from __future__ import annotations

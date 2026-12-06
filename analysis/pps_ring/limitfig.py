@@ -1,6 +1,6 @@
-"""Figure of the injection detection limit (analysis.limit output).
+"""Figure of the injection detection limit (analysis.pps_ring.limit output).
 
-    .venv/bin/python -m analysis.limitfig [data/figures/band/limit.jsonl] [--out PNG]
+    .venv/bin/python -m analysis.pps_ring.limitfig [data/figures/pps_ring/limit.jsonl] [--out PNG]
 
 Left: SNR of one model hole injected on the hole row vs its ligament, per session and
 method (median over the injected columns, band = min..max), with the real hole 1's
@@ -28,9 +28,9 @@ THRESHOLD = 5.0  # blind search along the row: null maxima reach 3-5 in one sess
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("jsonl", nargs="?", default="data/figures/band/limit.jsonl")
-    ap.add_argument("--out", default="data/figures/band/limit.png")
-    ap.add_argument("--contrast", default="data/figures/band/model_contrast.json")
+    ap.add_argument("jsonl", nargs="?", default="data/figures/pps_ring/limit.jsonl")
+    ap.add_argument("--out", default="data/figures/pps_ring/limit.png")
+    ap.add_argument("--contrast", default="data/figures/pps_ring/model_contrast.json")
     args = ap.parse_args(argv)
     rows = [json.loads(line) for line in open(args.jsonl)]
     groups = defaultdict(list)

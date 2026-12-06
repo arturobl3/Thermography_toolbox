@@ -1,6 +1,6 @@
 """Figures for the band/matched-filter analysis.
 
-    .venv/bin/python -m analysis.mffig            # writes data/figures/band/*.png
+    .venv/bin/python -m analysis.pps_ring.mffig            # writes data/figures/pps_ring/*.png
 
 1. mf_combined.png  mean over the long heats of the matched-filter SNR (max over
                     template stretches), band coordinates, with the expected row.
@@ -17,7 +17,7 @@ import numpy as np
 
 from analysis import band as B
 
-DIR = Path("data/figures/band")
+DIR = Path("data/figures/pps_ring")
 LONG = ["c02_cont60", "c03_cont240", "c04_square", "c05_train", "c06_lowsquare", "c09_train150", "c10_cont290"]
 ALL = ["S3_hole_test_back", "c01_cont20", "c07_cont10"] + LONG
 MARKS = {"control (large hole)": (186, 43), "hole 1": (189, 12), "F": (224, 66)}

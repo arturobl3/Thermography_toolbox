@@ -1,9 +1,9 @@
 """Detection limit by injection: matched-filter SNR of model holes vs ligament.
 
-    .venv/bin/python -m analysis.limit c03_cont240 --alpha 0.25 --eta 0.227 \
+    .venv/bin/python -m analysis.pps_ring.limit c03_cont240 --alpha 0.25 --eta 0.227 \
         --ells 0.75,1,1.25,1.5,2,2.5,3 --cols 215,245,275 [--method mf|rel] [--out FILE.jsonl]
 
-For each ligament and each of --cols, one hole of the calibrated model (analysis.inject,
+For each ligament and each of --cols, one hole of the calibrated model (analysis.pps_ring.inject,
 amplitude factor eta from the control) is added on the hole row (d = 12.5) of the binned
 recording, and the full pipeline runs: texture regression, band background, disc filter,
 matched filter with the control's curve. One hole per run, because a hole's thermal halo
@@ -27,9 +27,9 @@ import numpy as np
 import pandas as pd
 
 from analysis import band as B
-from analysis import bandscan as BS
+from analysis.pps_ring import bandscan as BS
 from analysis import inject as IJ
-from analysis import regress as RG
+from analysis.pps_ring import regr as RG
 
 
 # A hole's residual has side lobes out to the along-row background window (+-20 px), so
@@ -75,8 +75,8 @@ def main(argv=None) -> int:
                     "(the user's layout: holes 2-5 on hole 1's row, frame row ~206)")
     ap.add_argument("--method", choices=("mf", "rel"), default="mf")
     ap.add_argument("--mask-pins", action="store_true",
-                    help="keep the detected hole discs of analysis/hole_coords.json (hole 1) out of the "
-                         "background, as analysis.pinscan does")
+                    help="keep the detected hole discs of analysis/pps_ring/hole_coords.json (hole 1) out of the "
+                         "background, as analysis.pps_ring.pinscan does")
     ap.add_argument("--out")
     ap.add_argument("--contrast-json", help="only write the model's peak contrast per ligament here")
     args = ap.parse_args(argv)
@@ -106,7 +106,7 @@ def main(argv=None) -> int:
 
     bgm = None
     if args.mask_pins:
-        pins = [p for p in json.load(open("analysis/hole_coords.json"))["defects"] if p.get("detected")]
+        pins = [p for p in json.load(open("analysis/pps_ring/hole_coords.json"))["defects"] if p.get("detected")]
         bgm = B.disc_mask(band, [(p["row"] - float(band.edge(p["col"])), p["col"]) for p in pins])
 
     def mf(dTi, excl):

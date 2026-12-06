@@ -1,6 +1,6 @@
 """Lock-in maps of periodic-heating sessions in band coordinates.
 
-    .venv/bin/python -m analysis.lockin c11_lockin120 [c04_square ...] [--harmonics 1,3]
+    .venv/bin/python -m analysis.pps_ring.lockin c11_lockin120 [c04_square ...] [--harmonics 1,3]
         [--skip-cycles 1] [--npz DIR]
 
 The phase of the temperature oscillation at the excitation frequency does not depend
@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from analysis import band as B
-from analysis import bandscan as BS
+from analysis.pps_ring import bandscan as BS
 
 HOLE1 = (189, 12)
 CONTROL = (186, 44)
@@ -153,7 +153,7 @@ def main(argv=None) -> int:
     ap.add_argument("sessions", nargs="+")
     ap.add_argument("--harmonics", default="1,3")
     ap.add_argument("--skip-cycles", type=int, default=1)
-    ap.add_argument("--npz", default="data/figures/band/lockin")
+    ap.add_argument("--npz", default="data/figures/pps_ring/lockin")
     ap.add_argument("--out", help="append JSON lines here")
     args = ap.parse_args(argv)
     hs = tuple(int(h) for h in args.harmonics.split(","))

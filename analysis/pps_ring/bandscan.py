@@ -1,8 +1,8 @@
 """Scan a session in band coordinates: per cooling-time bin, the control's SNR and a
 location-free search for compact blobs along the hole-row band.
 
-    .venv/bin/python -m analysis.bandscan c03_cont240 [more sessions] \
-        [--bins 1,4,16,64,256,1000] [--out data/figures/bandscan.jsonl] [--npz DIR]
+    .venv/bin/python -m analysis.pps_ring.bandscan c03_cont240 [more sessions] \
+        [--bins 1,4,16,64,256,1000] [--out data/figures/pps_ringscan.jsonl] [--npz DIR]
 
 Images scored per bin (frames averaged inside the bin, time measured from lamp-off):
   dT    mean(bin) - mean(pre-heat frames): the plain temperature rise in DN.
@@ -28,7 +28,7 @@ import pandas as pd
 from analysis import band as B
 from analysis.session import load_stack
 
-DATA = Path(__file__).resolve().parent.parent / "data"
+DATA = Path(__file__).resolve().parents[2] / "data"
 ROI = (170, 290, 150, 320)
 CTRL_D, CTRL_C = (38, 50), (180, 194)
 ROW_D = (6, 20)

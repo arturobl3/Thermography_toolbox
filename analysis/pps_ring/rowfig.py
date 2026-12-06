@@ -1,12 +1,12 @@
 """Per-position evidence along the hole row: what the data show at every column, and
 the largest ligament a hole there could have and still be seen.
 
-    .venv/bin/python -m analysis.rowfig [--dense data/figures/band/limit_dense.jsonl]
-        [--sessions c03_cont240,c10_cont290,...] [--out data/figures/band/row_limit.png]
+    .venv/bin/python -m analysis.pps_ring.rowfig [--dense data/figures/pps_ring/limit_dense.jsonl]
+        [--sessions c03_cont240,c10_cont290,...] [--out data/figures/pps_ring/row_limit.png]
 
 Top: matched-filter SNR along the row (max over d 10..15 and template stretches) for
 each session and for the stack of the long heats (sum / sqrt(N)), from
-data/figures/band/regr/<session>_mf.npz. Bottom: from analysis.limit injections at
+data/figures/pps_ring/regr/<session>_mf.npz. Bottom: from analysis.pps_ring.limit injections at
 dense columns, the ligament at which an injected model hole drops to SNR 5 (blind) and
 4 (known column), interpolated in the ligament per column. Holes 2-5 sit somewhere on
 this row; wherever they are, a hole with less material over it than the bottom curve
@@ -33,7 +33,7 @@ LONG = ["c02_cont60", "c03_cont240", "c04_square", "c05_train", "c06_lowsquare",
 
 
 def row_profile(name, d_lo=10, d_hi=15):
-    z = np.load(f"data/figures/band/regr/{name}_mf.npz")
+    z = np.load(f"data/figures/pps_ring/regr/{name}_mf.npz")
     S = np.stack([z[k] for k in z.files if k.startswith("s")])
     return np.nanmax(S[:, d_lo - D0:d_hi + 1 - D0, :], axis=(0, 1)), S
 
@@ -52,10 +52,10 @@ def crossing(ells, snr, level):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dense", default="data/figures/band/limit_dense.jsonl")
+    ap.add_argument("--dense", default="data/figures/pps_ring/limit_dense.jsonl")
     ap.add_argument("--sessions", default=",".join(LONG))
-    ap.add_argument("--out", default="data/figures/band/row_limit.png")
-    ap.add_argument("--json", default="data/figures/band/row_limit.json")
+    ap.add_argument("--out", default="data/figures/pps_ring/row_limit.png")
+    ap.add_argument("--json", default="data/figures/pps_ring/row_limit.json")
     args = ap.parse_args(argv)
     sessions = [s for s in args.sessions.split(",") if s]
     cols = np.arange(C0, C0 + 170)
@@ -69,8 +69,8 @@ def main(argv=None) -> int:
         profiles[s] = p
         ax.plot(cols, p, color=COLORS[n % len(COLORS)], lw=1.2, alpha=0.8, label=s)
     # stack: per stretch sum over sessions / sqrt(N), then max over stretches and rows
-    Ss = [np.stack([np.load(f"data/figures/band/regr/{s}_mf.npz")[k]
-                    for k in np.load(f"data/figures/band/regr/{s}_mf.npz").files if k.startswith("s")])
+    Ss = [np.stack([np.load(f"data/figures/pps_ring/regr/{s}_mf.npz")[k]
+                    for k in np.load(f"data/figures/pps_ring/regr/{s}_mf.npz").files if k.startswith("s")])
           for s in profiles]
     St = np.nansum(Ss, axis=0) / np.sqrt(len(Ss))
     # the clutter is partly common to all heats, so the sum is renormalised by its own robust

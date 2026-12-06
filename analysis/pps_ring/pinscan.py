@@ -1,8 +1,8 @@
 """Score the five holes at their known positions, against null pins treated identically.
 
-    .venv/bin/python -m analysis.pinscan c03_cont240 c10_cont290 ... [--out JSONL]
+    .venv/bin/python -m analysis.pps_ring.pinscan c03_cont240 c10_cont290 ... [--out JSONL]
 
-Positions: analysis/hole_coords.json (h1 measured, h2-h5 from the user's layout).
+Positions: analysis/pps_ring/hole_coords.json (h1 measured, h2-h5 from the user's layout).
 Each session's texture-free regression residual is background-removed with the
 detected hole 1 kept out of the background (band.along_residual bg_mask), so this strong
 neighbour (15 px from h2) cannot bias the background at h2, then disc-filtered and
@@ -26,7 +26,7 @@ import sys
 import numpy as np
 
 from analysis import band as B
-from analysis import regress as RG
+from analysis.pps_ring import regr as RG
 
 NULL_ROW_COLS = (265, 280)
 NULL_LOW = ((219, 22), (235, 22), (250, 22), (265, 22), (280, 22))  # (col, rows below the hole row)
@@ -36,7 +36,7 @@ COLS = None  # override of the h2-h5 columns (--cols)
 
 
 def pins_frame():
-    h = json.load(open("analysis/hole_coords.json"))
+    h = json.load(open("analysis/pps_ring/hole_coords.json"))
     pins = [(p["id"], float(p["row"]), int(p["col"])) for p in h["defects"]]
     if COLS:
         pins = pins[:1] + [(pid, r, c) for (pid, r, _), c in zip(pins[1:], COLS)]

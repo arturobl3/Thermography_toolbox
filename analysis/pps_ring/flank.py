@@ -1,6 +1,6 @@
 """Is there a second hole in hole 1's right flank (h2, 15 px away)?
 
-    .venv/bin/python -m analysis.flank c03_cont240 c10_cont290 ...
+    .venv/bin/python -m analysis.pps_ring.flank c03_cont240 c10_cont290 ...
 
 Hole 1 is masked out of the background (band.along_residual bg_mask). Two tests:
 1. Anisotropy: hole 1's matched-filter profile to the right (along the row, toward h2)
@@ -20,10 +20,10 @@ import sys
 import numpy as np
 
 from analysis import band as B
-from analysis import bandscan as BS
+from analysis.pps_ring import bandscan as BS
 from analysis import inject as IJ
-from analysis import regress as RG
-from analysis.limit import lamp_off_time
+from analysis.pps_ring import regr as RG
+from analysis.pps_ring.limit import lamp_off_time
 
 O = (BS.ROI[0], BS.ROI[2])
 ROW = 206.0

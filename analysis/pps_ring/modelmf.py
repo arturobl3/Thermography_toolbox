@@ -1,17 +1,17 @@
 """Spatio-temporal matched filter built from the hole model, scored at the pins.
 
-    .venv/bin/python -m analysis.modelmf c10_cont290 c03_cont240 [--ells 1.5,2,2.5,3] [--out JSONL]
+    .venv/bin/python -m analysis.pps_ring.modelmf c10_cont290 c03_cont240 [--ells 1.5,2,2.5,3] [--out JSONL]
 
 The matched filter of analysis.regress uses the control's own residual curve stretched
 in time, at one pixel of the disc-filtered map. A hole under 2-3 mm of material
 responds later than that and over a wider footprint, so its matched shape is different.
-Here the template is the pipeline's own response to a model hole (analysis.inject,
+Here the template is the pipeline's own response to a model hole (analysis.pps_ring.inject,
 calibrated eta and alpha) of ligament ell placed at the pin: the processed cube with
 the hole minus the processed cube without it, over a window of +-W px and all 48 time
 bins. Every position of the row band is projected on it (per-bin weights 1/noise^2),
 and the SNR is the projection against the robust spread of the same projection along
 its band row (hole 1 +-25 px excluded). Read at the pins h2-h5 and at the null pins of
-analysis.pinscan, and for the injected hole itself (its SNR at the pin is the detection
+analysis.pps_ring.pinscan, and for the injected hole itself (its SNR at the pin is the detection
 power of this filter at that ligament, to compare with limit_pins_masked.jsonl).
 
 --whiten: the same test with a different filter. The clutter is not white in time (it
@@ -31,11 +31,11 @@ import numpy as np
 from scipy import ndimage
 
 from analysis import band as B
-from analysis import bandscan as BS
+from analysis.pps_ring import bandscan as BS
 from analysis import inject as IJ
-from analysis import pinscan as PS
-from analysis import regress as RG
-from analysis.limit import lamp_off_time
+from analysis.pps_ring import pinscan as PS
+from analysis.pps_ring import regr as RG
+from analysis.pps_ring.limit import lamp_off_time
 
 O = (BS.ROI[0], BS.ROI[2])
 W = 15

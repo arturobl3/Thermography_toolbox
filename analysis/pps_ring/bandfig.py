@@ -2,7 +2,7 @@
 coordinates (d = px below the inner edge, column), with the expected row (d = 12.5,
 4 mm below the edge) and the control drawn in.
 
-    .venv/bin/python -m analysis.bandfig data/figures/band/c03_cont240_bandS.npz \
+    .venv/bin/python -m analysis.pps_ring.bandfig data/figures/pps_ring/c03_cont240_bandS.npz \
         [--keys norm_4_16,norm_16_64] [--out data/figures/c03_band.png] [--clip 6]
 """
 
