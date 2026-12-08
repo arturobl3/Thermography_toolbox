@@ -160,5 +160,6 @@
    246.61,
    346.57
   ]
- }
+ },
+ "check": "D0.5-s1 (through, not an anchor) seen as a warm dot at (209, 465) in d03_hand_behind_1mm: 0.8 px from its fitted position."
 }
