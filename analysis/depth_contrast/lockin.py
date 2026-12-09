@@ -23,6 +23,9 @@ sites' robust spread gives z.
 Also reported: the instantaneous jump at the lamp switchings (frames 1/30 s apart, too fast for
 conduction) relative to A_1, i.e. reflected lamp radiation, which adds an in-phase component.
 
+The JSON also keeps every site's raw values (holes and nulls, before the null median is
+taken off) under "raw", so runs at the same period can be averaged (lockin_figure.py).
+
 Outputs: data/figures/depth_contrast/<session>_lockin.json, _lockin.npz (maps), _lockin.png.
 """
 
@@ -211,6 +214,9 @@ def main(argv=None) -> int:
                              "dA": dA - med[1], "z_A": (dA - med[1]) / sig[1],
                              "sigma_phi_deg": sig[0], "sigma_A": sig[1]})
         res["harmonics"][h] = rows
+        res.setdefault("raw", {})[h] = [{"id": v[0]["id"], "kind": v[0]["kind"], "D": v[0]["diameter_mm"],
+                                         "ligament": v[0]["ligament_mm"], "through": v[0]["through"],
+                                         "dphi_deg": v[1], "dA": v[2]} for v in vals]
         print(f"  harmonic {h} (f = {h / meta['period_s']:.3f} Hz):")
         for x in sorted(rows, key=lambda x: (-x["D"], x["ligament"])):
             lig = "thru" if x["through"] else f"{x['ligament']:.2f}"
