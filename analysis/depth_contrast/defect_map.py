@@ -6,7 +6,7 @@ Per pixel: C = dT / B - 1, where dT is the time-binned rise over the pre-heat me
 (contrast.bin_session) and B the sound-face rise, a Gaussian-weighted average (sigma 3 mm)
 of the face pixels outside every hole's disc + 3 mm halo and the edge strips: the same
 background the per-hole curves use, here smoothed instead of plane-fitted. Pixels off the
-face and in the 1.5 mm edge strips are blank. The registered hole outlines are drawn on a copy of each panel; the
+face and in the 1.5 mm edge strips are blank. The registered hole outlines (aligned to the session, see contrast.align) are drawn on a copy of each panel; the
 map itself does not use them except to leave the holes out of B.
 
 Output: <out>/<session>_maps.png, plus the binned dT cached in <out>/<session>_dT.npz
@@ -26,7 +26,7 @@ import numpy as np
 from matplotlib.patches import Circle
 from scipy import ndimage
 
-from analysis.depth_contrast.contrast import DATA, WIN_MM, bin_session, geometry, sites
+from analysis.depth_contrast.contrast import DATA, WIN_MM, align, bin_session, geometry, sites
 
 SIGMA_MM = 3.0
 
@@ -61,8 +61,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    holes, inner, outer, sc = geometry()
-    P = np.array([h["new_px"] for h in holes])
+    P = np.array([h["new_px"] for h in geometry(offsets=False)[0]])      # ROI from the unaligned geometry
+    holes, inner, outer, sc = geometry(align(args.session))
     pad = int(WIN_MM * sc) + 4
     roi = (max(0, int(P[:, 0].min()) - pad), min(512, int(P[:, 0].max()) + pad),
            max(0, int(P[:, 1].min()) - pad), min(640, int(P[:, 1].max()) + pad))

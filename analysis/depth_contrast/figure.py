@@ -1,6 +1,12 @@
 """Figures for the per-hole contrast curves written by analysis.depth_contrast.contrast.
 
     .venv/bin/python -m analysis.depth_contrast.figure d10_cont240
+    .venv/bin/python -m analysis.depth_contrast.figure d10_cont240 d11_cont240 d12_cont240   # mean of runs
+
+With several sessions (same heating, so the same time bins) C(t) is averaged per site over
+the runs before anything else; the null sites are the same points of the sample in every run
+(contrast.py moves them with the alignment), so their spread is the noise of the mean,
+texture included. Outputs are then named mean_<d10+d11+...>_*.png.
 
 <session>_curves.png: C(t) per diameter (log time from lamp-on), one line per blind hole
 coloured by ligament, the null sites' robust band (median +- 2 x 1.4826 MAD) in grey, the
@@ -30,8 +36,19 @@ DIR = Path(__file__).resolve().parents[2] / "data" / "figures" / "depth_contrast
 DIAMS = (3.0, 2.0, 1.0, 0.5)
 
 
-def load(session: str):
-    d = json.load(open(DIR / f"{session}_contrast.json"))
+def load(sessions):
+    runs = [json.load(open(DIR / f"{s}_contrast.json")) for s in sessions]
+    d = runs[0]
+    for r in runs[1:]:
+        if len(r["t"]) != len(d["t"]) or abs(r["t_off"] - d["t_off"]) > 0.5:
+            raise SystemExit(f"{r['session']}: time bins differ from {d['session']}; average only like heats")
+        if [x["id"] for x in r["sites"]] != [x["id"] for x in d["sites"]]:
+            raise SystemExit(f"{r['session']}: sites differ from {d['session']}; rerun contrast.py on both")
+    if len(runs) > 1:
+        d = {**d, "t": np.mean([r["t"] for r in runs], 0).tolist(), "sites": []}
+        for k, x in enumerate(runs[0]["sites"]):
+            C = np.nanmean([np.array(r["sites"][k]["C"], float) for r in runs], 0)
+            d["sites"].append({**x, "C": C})
     t = np.array(d["t"])
     out = {}
     for D in DIAMS:
@@ -74,9 +91,10 @@ def peaks(t, t_off, out, d):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("session")
+    ap.add_argument("sessions", nargs="+")
     args = ap.parse_args(argv)
-    d, t, out = load(args.session)
+    d, t, out = load(args.sessions)
+    name = args.sessions[0] if len(args.sessions) == 1 else "mean_" + "+".join(x.split("_")[0] for x in args.sessions)
     cmap = plt.get_cmap("viridis")
     fig, axes = plt.subplots(2, 2, figsize=(14, 9), sharex=True, dpi=110)
     for ax, D in zip(axes.flat, DIAMS):
@@ -97,9 +115,9 @@ def main(argv=None) -> int:
         ax.legend(fontsize=7, ncol=2, title="ligament", title_fontsize=7)
     for ax in axes[1]:
         ax.set_xlabel("time from lamp-on (s)")
-    fig.suptitle(f"{args.session}: hole contrast vs time (lamp off dashed)", fontsize=11)
+    fig.suptitle(f"{name}: hole contrast vs time (lamp off dashed)", fontsize=11)
     fig.tight_layout()
-    fig.savefig(DIR / f"{args.session}_curves.png")
+    fig.savefig(DIR / f"{name}_curves.png")
 
     rows = peaks(t, d["t_off"], out, d)
     fig, ax = plt.subplots(1, 2, figsize=(13, 5), dpi=110)
@@ -120,9 +138,9 @@ def main(argv=None) -> int:
         a.set_xlabel("measured ligament (mm)")
         a.legend()
         a.grid(alpha=0.3)
-    fig.suptitle(f"{args.session}: peak contrast vs ligament", fontsize=11)
+    fig.suptitle(f"{name}: peak contrast vs ligament", fontsize=11)
     fig.tight_layout()
-    fig.savefig(DIR / f"{args.session}_peak.png")
+    fig.savefig(DIR / f"{name}_peak.png")
     for x in sorted(rows, key=lambda x: (-x["D"], x["ligament"])):
         print(f"{x['id']:8} D {x['D']:3g}  lig {x['ligament']:.2f}  peak C {100 * x['C']:6.2f} % at {x['t']:6.1f} s"
               f"  max z {x['z']:5.1f} (thr {x['thr']:.1f})  {'detected' if x['detected'] else '-'}")
