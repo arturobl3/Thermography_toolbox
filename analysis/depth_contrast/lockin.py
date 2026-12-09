@@ -5,8 +5,13 @@
 Per pixel, over whole cycles after the first --skip-cycles (start-up transient), every frame:
     T(t) = poly_3(t) + sum_h [a_h cos(2 pi h f t) + b_h sin(2 pi h f t)]
 by least squares accumulated frame by frame (the cubic absorbs the slow warm-up of the whole
-sample). Phase phi_h = atan2(-b_h, a_h), lag positive, relative to the first lamp switch-on;
-amplitude A_h = sqrt(a_h^2 + b_h^2). The phase does not depend on absorptivity, emissivity or
+sample). With a cos + b sin = A cos(w t - phi): phase phi_h = atan2(b_h, a_h), the lag behind
+the first lamp switch-on (positive = later); amplitude A_h = sqrt(a_h^2 + b_h^2).
+
+The frequency f is the one the lamps actually ran at, fitted to the ROI-mean oscillation
+(scan around the requested period, read from session.txt): frames.csv labels the requested
+relay state, and before the 2026-12-09 firmware fix every pattern phase ran up to 20 ms long,
+so the real lamp fell behind the labels (2.3 s over d13_lockin3, which smeared its lock-in). The phase does not depend on absorptivity, emissivity or
 the lamp pattern (they scale A only), so it is the texture-free observable; a hole changes it
 once the thermal diffusion length sqrt(alpha / (pi h f)) reaches the ligament.
 
@@ -42,13 +47,42 @@ OUT = DATA / "figures" / "depth_contrast"
 DIAMS = (3.0, 2.0, 1.0, 0.5)
 
 
-def schedule(fr: pd.DataFrame):
+def requested_period(name: str) -> float | None:
+    """Pattern period from session.txt's illum line (square:P:D:T or train:ON:OFF:N)."""
+    for line in open(DATA / name / "session.txt"):
+        if line.startswith("illum:"):
+            parts = line.split(":", 1)[1].strip().split(":")
+            if parts[0] == "square" and len(parts) == 4:
+                return float(parts[1])
+            if parts[0] == "train" and len(parts) == 4:
+                return float(parts[1]) + float(parts[2])
+    return None
+
+
+def schedule(fr: pd.DataFrame, name: str):
     t = fr.time_s.to_numpy()
     lamp = fr.lamp_on.to_numpy()
     ons = np.where(np.diff(lamp) == 1)[0] + 1
     offs = np.where(np.diff(lamp) == -1)[0] + 1
-    P = float(np.median(np.diff(t[ons])))
+    P = requested_period(name) or float(np.median(np.diff(t[ons])))
     return t, ons, offs, P
+
+
+def true_period(tt: np.ndarray, y: np.ndarray, P: float) -> float:
+    """Period maximising the fundamental's amplitude in the ROI-mean signal (cubic detrend)."""
+    u = (tt - tt.mean()) / (tt.max() - tt.min())
+    base = np.stack([np.ones_like(u), u, u * u, u ** 3], 1)
+
+    def amp(per):
+        w = 2 * math.pi * tt / per
+        X = np.column_stack([base, np.cos(w), np.sin(w)])
+        c = np.linalg.lstsq(X, y, rcond=None)[0]
+        return math.hypot(c[4], c[5])
+    grid = P * (1 + np.linspace(-0.02, 0.02, 401))
+    a = np.array([amp(p) for p in grid])
+    k = int(np.clip(np.argmax(a), 1, len(grid) - 2))
+    d = 0.5 * (a[k - 1] - a[k + 1]) / (a[k - 1] - 2 * a[k] + a[k + 1])
+    return float(grid[k] + d * (grid[1] - grid[0]))
 
 
 def accumulate(name: str, roi, skip: int, harmonics):
@@ -56,11 +90,16 @@ def accumulate(name: str, roi, skip: int, harmonics):
     fr = pd.read_csv(d / "frames.csv").set_index("frame")
     nums = sorted(int(p.stem) for p in (d / "calibrated").iterdir())
     fr = fr.loc[nums]
-    t, ons, offs, P = schedule(fr)
-    f0 = 1.0 / P
+    t, ons, offs, P_req = schedule(fr, name)
     t_on = t[ons[0]]
-    t0, t1 = t_on + skip * P, t_on + len(ons) * P          # whole cycles only
     r0, r1, c0, c1 = roi
+    # pass 1: ROI mean per frame over the pattern, for the true lamp period
+    span = (t >= t_on) & (t < t_on + len(ons) * P_req)
+    ymean = np.array([np.fromfile(d / "calibrated" / f"{n}.bin", np.uint16).reshape(512, 640)[r0:r1, c0:c1].mean()
+                      for n, keep in zip(nums, span) if keep])
+    P = true_period(t[span] - t_on, ymean, P_req)
+    f0 = 1.0 / P
+    t0, t1 = t_on + skip * P, t_on + len(ons) * P          # whole cycles only
     npar = 4 + 2 * len(harmonics)
     XtX = np.zeros((npar, npar))
     XtY = np.zeros((npar, (r1 - r0) * (c1 - c0)))
@@ -93,9 +132,9 @@ def accumulate(name: str, roi, skip: int, harmonics):
     out = {}
     for k, h in enumerate(harmonics):
         a, b = coef[4 + 2 * k], coef[5 + 2 * k]
-        out[h] = (np.hypot(a, b).reshape(shape), np.arctan2(-b, a).reshape(shape))
+        out[h] = (np.hypot(a, b).reshape(shape), np.arctan2(b, a).reshape(shape))
     J = {"on": np.mean(jumps_on, 0) if jumps_on else None, "off": np.mean(jumps_off, 0) if jumps_off else None}
-    meta = {"period_s": P, "cycles": len(ons), "skip": skip, "fit_s": [t0 - t_on, t1 - t_on],
+    meta = {"period_s": P, "period_requested_s": P_req, "cycles": len(ons), "skip": skip, "fit_s": [t0 - t_on, t1 - t_on],
             "n_jumps": [len(jumps_on), len(jumps_off)]}
     return out, J, meta
 
@@ -146,7 +185,7 @@ def main(argv=None) -> int:
     for k in ("on", "off"):
         if J[k] is not None:
             refl[k] = float(np.median(J[k][face]) / np.median(A1[face]))
-    print(f"  period {meta['period_s']:.2f} s x {meta['cycles']} cycles, fitted {meta['fit_s'][0]:.0f}-"
+    print(f"  period {meta['period_s']:.4f} s (requested {meta['period_requested_s']:g} s) x {meta['cycles']} cycles, fitted {meta['fit_s'][0]:.0f}-"
           f"{meta['fit_s'][1]:.0f} s; median A1 on the face {np.median(A1[face]):.2f} DN; "
           f"switching jump / A1: on {refl.get('on', float('nan')):+.3f}, off {refl.get('off', float('nan')):+.3f}")
 

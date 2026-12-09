@@ -96,5 +96,18 @@ check("short lamp on/off works", r == ["lamp_on"] and r2 == ["lamp_off"], f"{r} 
 reset(); cmd("pattern 10000 10000 3"); out = run(70_000)
 check("square 10/10 x3 completes", "pattern_done" in out and abs(longest() - 10) < 0.1, f"longest={longest()}")
 reset(); check("1 s on / 1 s off x400 rejected (one merged stretch)", cmd("pattern 1000 1000 400") == ["error"])
+# timing must not drift: the loop notices deadlines late (here every 23 ms), but 200
+# phases of 1.5 s must still end at 298.5 s (the last off phase is not run), under the cap
+reset(); t0 = clock["ms"]; cmd("pattern 1500 1500 100"); out = []
+while "pattern_done" not in out and clock["ms"] - t0 < 320_000:
+    adv(23)
+    o = io.StringIO()
+    with contextlib.redirect_stdout(o):
+        g["step_pattern"](); g["tick_lamp_keepalive"](); g["watchdog"]()
+    out += [l for l in o.getvalue().split("\n") if l and not l.startswith("[INFO]")]
+end = (clock["ms"] - t0) / 1000
+check("1.5/1.5 s x100 ends on time without drift", "pattern_done" in out and "lamp_limit" not in out and abs(end - 298.5) < 0.05,
+      f"ended {end:.3f} s, longest={longest()} {out[:3]}")
+
 print("ALL PASS" if ok else "SOME FAIL")
 sys.exit(0 if ok else 1)

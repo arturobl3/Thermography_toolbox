@@ -3,7 +3,7 @@
     .venv/bin/python -m analysis.depth_contrast.lockin_figure d13_lockin3 d14_lockin10 d15_lockin30
 
 Reads <session>_lockin.json (lockin.py), harmonic 1 of each session. Rows: phase contrast
-dphi (deg, hole - sound; negative = hole leads) and amplitude contrast dA (%), columns: hole
+dphi (deg, hole - sound; positive = the hole lags the sound face) and amplitude contrast dA (%), columns: hole
 diameters; error bars = 1 sigma of the null sites. Filled markers: |z| > Z_DET.
 Output: data/figures/depth_contrast/lockin_<d13+d14+...>.png
 """
@@ -56,7 +56,7 @@ def main(argv=None) -> int:
         for i in range(2):
             axes[i, j].axhline(0, color="0.6", lw=0.6)
             axes[i, j].grid(alpha=0.3)
-    axes[0, 0].set_ylabel("phase contrast (deg), ±1σ null")
+    axes[0, 0].set_ylabel("phase lag contrast (deg), ±1σ null")
     axes[1, 0].set_ylabel("amplitude contrast (%), ±1σ null")
     axes[0, 0].legend(fontsize=8)
     fig.suptitle(f"lock-in contrast vs ligament (fundamental); filled = |z| > {Z_DET:g}", fontsize=11)

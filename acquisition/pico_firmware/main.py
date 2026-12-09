@@ -59,7 +59,7 @@ LAMP_KEEPALIVE_MS = 3000
 
 MAX_LINE = 64  # longer input is noise; drop it
 
-PATTERN_TICK_MS = 20  # pattern timing quantum; the host's patterns are seconds-scale
+PATTERN_TICK_MS = 20  # loop poll interval while a pattern runs; phase deadlines don't drift with it
 
 class Relay:
     """The lamp relay, tracking continuous on-stretches. A stretch starts when the relay
@@ -133,11 +133,13 @@ def step_pattern():
             print("pattern_done")
             print("pong")
             return
-        pattern["until"] = time.ticks_add(now, pattern["off_ms"])
+        # from the previous deadline, not from now: the loop notices a deadline up to
+        # PATTERN_TICK_MS late, and over hundreds of phases that lateness would add up
+        pattern["until"] = time.ticks_add(pattern["until"], pattern["off_ms"])
     else:
         relay.on()
         pattern["on"] = True
-        pattern["until"] = time.ticks_add(now, pattern["on_ms"])
+        pattern["until"] = time.ticks_add(pattern["until"], pattern["on_ms"])
 
 
 def cancel_pattern():

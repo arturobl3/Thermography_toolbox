@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <csignal>
 #include <cstdlib>
 #include <ctime>
@@ -55,6 +56,7 @@ constexpr int kMaxOnStretchSec = 300;         // MAX_ON_STRETCH_SEC: longest con
 constexpr int kMinBreakSec = 5;               // MIN_BREAK_MS / 1000: shorter breaks don't count
 constexpr int kMaxHeatingSec = 900;           // MAX_HEATING_SEC: total on-time of one command
 constexpr int kMaxPatternSpanSec = 1800;      // MAX_PATTERN_SPAN_SEC
+constexpr long long kMinPhaseMs = 200;        // shortest on or off phase of a pattern
 constexpr int kPongGraceSec = 5;              // extra wait for "pong" after heating should end
 constexpr auto kLampReplyTimeout = std::chrono::milliseconds(1000);  // reply to lamp on/off
 constexpr auto kLampKeepalive = std::chrono::seconds(1);    // --lamp-cont: repeat "lamp on" this often
@@ -110,10 +112,13 @@ void printUsage(const char* prog) {
         << "                      shutter stays open (default). auto: the camera may close\n"
         << "                      the shutter on its own during the recording.\n"
         << "  --illum <spec>      Lamp pattern instead of the continuous pulse:\n"
-        << "                        square:<period_s>:<duty_%>:<total_s>  e.g. square:8:50:240\n"
-        << "                        train:<on_s>:<off_s>:<count>          e.g. train:30:30:8\n"
-        << "                      the Pico caps one command at 300 s of lamp-on time\n"
-        << "                      (MAX_HEATING_SEC) and a pattern at 900 s (MAX_PATTERN_SPAN_SEC).\n"
+        << "                        square:<period_s>:<duty_%>:<total_s>  e.g. square:8:50:240, square:6:50:288\n"
+        << "                        train:<on_s>:<off_s>:<count>          e.g. train:30:30:8, train:1.5:1.5:96\n"
+        << "                      pattern times take decimals (ms resolution, phases >= 0.2 s).\n"
+        << "                      Off phases under 5 s don't break a stretch, and no stretch may\n"
+        << "                      exceed 300 s (MAX_ON_STRETCH_SEC); the Pico caps one command at\n"
+        << "                      900 s of lamp-on time (MAX_HEATING_SEC) and a pattern at 1800 s\n"
+        << "                      (MAX_PATTERN_SPAN_SEC).\n"
         << "                      The Pico runs the pattern itself and answers 'pong' when it ends;\n"
         << "                      lamp_on in frames.csv is the requested relay state at that frame.\n"
         << "  --fast <frames>     Save every frame up to this frame index (default: all frames).\n"
@@ -132,6 +137,16 @@ void printUsage(const char* prog) {
         << "  --dump <file.bin>   Probe: write the last calibrated frame (uint16) to this file.\n"
         << "\n"
         << "heating_duration_sec = 0 records without heating.\n";
+}
+
+bool parseDouble(const std::string& text, double& out) {
+    try {
+        size_t used = 0;
+        out = std::stod(text, &used);
+        return used == text.size() && std::isfinite(out) && out >= 0.0;
+    } catch (...) {
+        return false;
+    }
 }
 
 bool parseInt(const std::string& text, int& out) {
@@ -420,35 +435,40 @@ int runLampMode(LampMode mode) {
 // also what labels each frame in frames.csv.
 struct LampSchedule {
     bool pattern = false;
-    int onSec = 0;
-    int offSec = 0;
+    long long onMs = 0;   // continuous: whole seconds (the Pico's ping takes seconds)
+    long long offMs = 0;
     int cycles = 1;
     std::string text = "continuous";
 
-    int onTimeSec() const { return pattern ? onSec * cycles : onSec; }
+    long long onTimeMs() const { return pattern ? onMs * cycles : onMs; }
     // Longest continuous on-time: off phases shorter than kMinBreakSec don't break it.
-    int longestStretchSec() const {
-        if (!pattern || offSec >= kMinBreakSec) return onSec;
-        return onSec * cycles + offSec * (cycles - 1);
+    long long longestStretchMs() const {
+        if (!pattern || offMs >= kMinBreakSec * 1000LL) return onMs;
+        return onMs * cycles + offMs * (cycles - 1);
     }
-    int totalSec() const { return pattern ? (onSec + offSec) * cycles : onSec; }
+    long long totalMs() const { return pattern ? (onMs + offMs) * cycles : onMs; }
+    double onTimeSec() const { return onTimeMs() / 1000.0; }
+    double longestStretchSec() const { return longestStretchMs() / 1000.0; }
+    double totalSec() const { return totalMs() / 1000.0; }
 
     std::string command(int frameIndex) const {
         if (!pattern) {
-            return "ping " + std::to_string(frameIndex) + " " + std::to_string(onSec) + " " +
-                   std::to_string(onSec);
+            const long long sec = onMs / 1000;
+            return "ping " + std::to_string(frameIndex) + " " + std::to_string(sec) + " " +
+                   std::to_string(sec);
         }
-        return "pattern " + std::to_string(onSec * 1000) + " " + std::to_string(offSec * 1000) +
-               " " + std::to_string(cycles);
+        return "pattern " + std::to_string(onMs) + " " + std::to_string(offMs) + " " +
+               std::to_string(cycles);
     }
 
     // Requested relay state `seconds` after the command was sent.
     bool onAt(double seconds) const {
         if (seconds < 0.0) return false;
-        if (!pattern) return seconds < onSec;
-        const double cycle = static_cast<double>(onSec + offSec);
+        const double on = onMs / 1000.0;
+        if (!pattern) return seconds < on;
+        const double cycle = (onMs + offMs) / 1000.0;
         if (seconds >= cycle * cycles) return false;
-        return std::fmod(seconds, cycle) < onSec;
+        return std::fmod(seconds, cycle) < on;
     }
 };
 
@@ -462,35 +482,39 @@ bool parseIllum(const std::string& spec, LampSchedule& schedule) {
         if (comma == std::string::npos) break;
         pos = comma + 1;
     }
-    int a = 0, b = 0, c = 0;
+    // Pattern times are seconds with decimals (millisecond resolution); each phase must
+    // last at least kMinPhaseMs, which the relay and the lamp filaments can follow.
+    int a = 0, c = 0;
+    double x = 0.0, y = 0.0, z = 0.0;
     if (parts.size() == 2 && (parts[0] == "cont" || parts[0] == "pulse")) {
-        if (!parseInt(parts[1], a) || a <= 0) return false;
+        if (!parseInt(parts[1], a) || a <= 0) return false;   // the Pico's ping takes seconds
         schedule = LampSchedule{};
-        schedule.onSec = a;
+        schedule.onMs = a * 1000LL;
         schedule.text = spec;
         return true;
     }
     if (parts.size() == 4 && parts[0] == "square") {
-        if (!parseInt(parts[1], a) || !parseInt(parts[2], b) || !parseInt(parts[3], c)) return false;
-        if (a < 2 || b < 10 || b > 90 || c < a) return false;
+        if (!parseDouble(parts[1], x) || !parseDouble(parts[2], y) || !parseDouble(parts[3], z)) return false;
+        if (x <= 0.0 || y < 10.0 || y > 90.0 || z < x) return false;
+        const long long periodMs = std::llround(x * 1000.0);
         schedule = LampSchedule{};
         schedule.pattern = true;
-        schedule.onSec = a * b / 100;
-        schedule.offSec = a - schedule.onSec;
-        schedule.cycles = c / a;
+        schedule.onMs = std::llround(x * 1000.0 * y / 100.0);
+        schedule.offMs = periodMs - schedule.onMs;
+        schedule.cycles = static_cast<int>(std::floor(z / x + 1e-9));
         schedule.text = spec;
-        return true;
+        return schedule.onMs >= kMinPhaseMs && schedule.offMs >= kMinPhaseMs;
     }
     if (parts.size() == 4 && parts[0] == "train") {
-        if (!parseInt(parts[1], a) || !parseInt(parts[2], b) || !parseInt(parts[3], c)) return false;
-        if (a < 1 || b < 0 || c < 1) return false;
+        if (!parseDouble(parts[1], x) || !parseDouble(parts[2], y) || !parseInt(parts[3], c)) return false;
+        if (c < 1) return false;
         schedule = LampSchedule{};
         schedule.pattern = true;
-        schedule.onSec = a;
-        schedule.offSec = b;
+        schedule.onMs = std::llround(x * 1000.0);
+        schedule.offMs = std::llround(y * 1000.0);
         schedule.cycles = c;
         schedule.text = spec;
-        return true;
+        return schedule.onMs >= kMinPhaseMs && (schedule.offMs >= kMinPhaseMs || (schedule.offMs == 0 && c == 1));
     }
     return false;
 }
@@ -642,30 +666,30 @@ int main(int argc, char* argv[]) {
                          "square:PERIOD_S:DUTY_%:TOTAL_S or train:ON_S:OFF_S:COUNT\n";
             return 1;
         }
-        if (schedule.longestStretchSec() > kMaxOnStretchSec) {
+        if (schedule.longestStretchMs() > kMaxOnStretchSec * 1000LL) {
             std::cerr << "[ERROR] --illum " << schedule.text << " keeps the lamps on for "
                       << schedule.longestStretchSec() << " s at a stretch (breaks under "
                       << kMinBreakSec << " s don't count); the limit is " << kMaxOnStretchSec
                       << " s (MAX_ON_STRETCH_SEC)\n";
             return 1;
         }
-        if (schedule.onTimeSec() > kMaxHeatingSec) {
+        if (schedule.onTimeMs() > kMaxHeatingSec * 1000LL) {
             std::cerr << "[ERROR] --illum " << schedule.text << " lights the lamps for "
                       << schedule.onTimeSec() << " s in total; the Pico caps one command at "
                       << kMaxHeatingSec << " s (MAX_HEATING_SEC)\n";
             return 1;
         }
-        if (schedule.totalSec() > kMaxPatternSpanSec) {
+        if (schedule.totalMs() > kMaxPatternSpanSec * 1000LL) {
             std::cerr << "[ERROR] --illum " << schedule.text << " spans " << schedule.totalSec()
                       << " s; the Pico caps a pattern at " << kMaxPatternSpanSec
                       << " s (MAX_PATTERN_SPAN_SEC)\n";
             return 1;
         }
     } else {
-        schedule.onSec = opt.heatingDurationSec;
+        schedule.onMs = opt.heatingDurationSec * 1000LL;
     }
     const bool heatingRequested =
-        schedule.onTimeSec() > 0 && opt.heatingStartFrame < opt.frameCount;
+        schedule.onTimeMs() > 0 && opt.heatingStartFrame < opt.frameCount;
     const int fastFrames = opt.fastFrames > 0 ? opt.fastFrames : opt.frameCount;
 
     // --- Output folder (never overwrite a previous session) ---
@@ -837,7 +861,7 @@ int main(int argc, char* argv[]) {
                     break;
                 case PicoLink::Reply::Pending:
                     if (now - heatingSentAt >
-                        std::chrono::seconds(schedule.totalSec() + kPongGraceSec)) {
+                        std::chrono::milliseconds(schedule.totalMs() + kPongGraceSec * 1000LL)) {
                         heating = Heating::Failed;
                         std::cerr << "[ERROR] No pong from the Pico " << schedule.totalSec() +
                                          kPongGraceSec
