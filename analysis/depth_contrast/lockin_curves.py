@@ -36,11 +36,9 @@ MARKERS = ("o", "s", "^", "D")
 QUANT = (("phase", "phase lag contrast (deg)"), ("amp", "amplitude contrast (%)"))
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("sessions", nargs="+")
-    args = ap.parse_args(argv)
-    groups, _, _, roi, _, sites = averaged_maps(args.sessions)
+def hole_rows(sessions):
+    """(groups, rows): one row per period x quantity x blind hole, read from the averaged maps."""
+    groups, _, _, roi, _, sites = averaged_maps(sessions)
 
     rows = []
     for P, ss, dphi, C, _ in groups:
@@ -58,6 +56,15 @@ def main(argv=None) -> int:
                     rows.append({"period_s": P, "runs": "+".join(x.split("_")[0] for x in ss), "quantity": q,
                                  "id": s["id"], "D": D, "ligament_mm": s["ligament_mm"], "value": v,
                                  "sigma": sig, "z": v / sig, "n_null": len(nul)})
+
+    return groups, rows
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("sessions", nargs="+")
+    args = ap.parse_args(argv)
+    groups, rows = hole_rows(args.sessions)
 
     p = OUT / "lockin_contrast_vs_ligament.csv"
     with open(p, "w", newline="") as f:
