@@ -34,11 +34,12 @@ from analysis.depth_contrast.lockin import OUT  # noqa: E402
 WINDOWS = ((1.5, 5.0), (5.0, 15.0), (15.0, 40.0), (40.0, 100.0))     # s after lamp-on, heating
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("sessions", nargs="+")
-    args = ap.parse_args(argv)
+def averaged_maps(sessions):
+    """Per window, the contrast map (%) averaged over the sessions in the reference frame.
 
+    Returns (maps {window: (h, w)}, holes, sc, roi, face_ref, bg_ref, sites_ref) with holes and
+    sites_ref (holes + null sites) in the reference (REF_SESSION) frame.
+    """
     P = np.array([h["new_px"] for h in geometry(offsets=False)[0]])      # ROI from the unaligned geometry
     _, _, _, sc = geometry(offsets=False)
     pad = int(WIN_MM * sc) + 4
@@ -48,10 +49,10 @@ def main(argv=None) -> int:
     yy, xx = np.mgrid[r0:r1, c0:c1].astype(float)                       # reference-frame pixel grid
     ref_al = align(REF_SESSION)
     holes, inner, outer, sc = geometry(ref_al)
-    _, bg_ref, face_ref, _ = sites(holes, inner, outer, sc, roi)
+    sites_ref, bg_ref, face_ref, _ = sites(holes, inner, outer, sc, roi)
 
     maps = {w: [] for w in WINDOWS}
-    for s in args.sessions:
+    for s in sessions:
         al = align(s)
         print(f"{s}: rotation {al['theta_deg']:+.3f} deg vs {al['ref']}, rms {al['rms_px']:.2f} px")
         t, t_off, dT = binned(s, roi, OUT)
@@ -67,13 +68,25 @@ def main(argv=None) -> int:
             Cw = ndimage.map_coordinates(np.where(ok, C, 0.0), coords, order=1, cval=0.0)
             okw = ndimage.map_coordinates(ok.astype(float), coords, order=1, cval=0.0) > 0.999
             maps[(lo, hi)].append(np.where(okw, Cw, np.nan))
+    for w in WINDOWS:
+        with np.errstate(all="ignore"):
+            maps[w] = np.nanmean(maps[w], 0)
+        maps[w][~face_ref] = np.nan
+    return maps, holes, sc, roi, face_ref, bg_ref, sites_ref
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("sessions", nargs="+")
+    args = ap.parse_args(argv)
+    maps, holes, sc, roi, face_ref, bg_ref, _ = averaged_maps(args.sessions)
+    r0, r1, c0, c1 = roi
 
     ext = (c0 - 0.5, c1 - 0.5, r1 - 0.5, r0 - 0.5)
     w = 16
     fig, axes = plt.subplots(2, 2, figsize=(w, w / 2 * (r1 - r0) / (c1 - c0) * 2.5), squeeze=False)
     for ax, (lo, hi) in zip(axes.ravel(), WINDOWS):
-        C = np.nanmean(maps[(lo, hi)], 0) if len(args.sessions) > 1 else maps[(lo, hi)][0]
-        C[~face_ref] = np.nan
+        C = maps[(lo, hi)]
         v = C[face_ref & bg_ref]
         nz = 1.4826 * np.nanmedian(np.abs(v - np.nanmedian(v)))
         lim = max(8 * nz, float(np.nanpercentile(np.abs(C[face_ref]), 99.7)) * 0.8)
