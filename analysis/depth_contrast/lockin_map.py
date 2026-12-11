@@ -98,7 +98,8 @@ def main(argv=None) -> int:
                     off = (h["diameter_mm"] / 2 * sc + 5.5) if h["row"] == "outer" else -(h["diameter_mm"] / 2 * sc + 3.5)
                     ax.text(c, r + off, lab, ha="center", va="center", fontsize=5.5, color="0.15")
             ax.set_xticks([]), ax.set_yticks([])
-            ax.set_title(f"period {P:g} s ({' + '.join(ss)}): {unit}, noise σ {nz:.2g}", fontsize=9)
+            runs = f"{len(ss)} runs averaged" if len(ss) > 1 else ss[0]
+            ax.set_title(f"period {P:g} s ({runs}): {unit}, noise σ {nz:.2g}", fontsize=9)
             cb = fig.colorbar(im, ax=ax, fraction=0.02, pad=0.01)
             cb.ax.tick_params(labelsize=7)
     fig.suptitle("lock-in defect maps, fundamental, vs the smoothed sound face; outer row 3 mm (left) and 1 mm (right), "
