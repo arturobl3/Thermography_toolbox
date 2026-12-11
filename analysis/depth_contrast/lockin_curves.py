@@ -6,8 +6,10 @@ The lock-in counterpart of step_curves.py. Takes the same maps as lockin_map.py 
 period averaged pixel by pixel; phase lag minus the smoothed sound-face phase, amplitude A/B - 1)
 and reads each blind hole as the map's mean over a central disc (contrast.DISC_FRAC x the hole
 radius, at least 1 px). Noise: the same disc at the null sites (hole-free face points); their
-median is subtracted and their robust spread (1.4826 MAD) is sigma; filled markers = |z| > 3
-(the phase changes sign at some ligament per period, so both signs count). D2-s2 is ringed and
+median is subtracted and their robust spread (1.4826 MAD) is sigma; filled markers = detected:
+|z| > 3 for phase (it changes sign at some ligament per period, so both signs count), z > 3 for
+amplitude (a hole can only raise it; negative amplitude dips are background, e.g. the ~2 mm
+slot-5 holes of every diameter at 30 s, a 0.5 mm one included). D2-s2 is ringed and
 left off the lines, as in step_curves.
 
 Outputs: data/figures/depth_contrast/slides/lockin_contrast_vs_ligament.png and
@@ -82,7 +84,8 @@ def main(argv=None) -> int:
                            key=lambda r: r["ligament_mm"])
                 x = np.array([r["ligament_mm"] for r in R])
                 y = np.array([r["value"] for r in R])
-                z = np.abs([r["z"] for r in R])
+                z = np.array([r["z"] for r in R])
+                z = np.abs(z) if q == "phase" else z
                 fit = np.array([r["id"] != OUTLIER for r in R])
                 ax.plot(x[fit], y[fit], color=col, lw=2, zorder=2)
                 det = z > Z_DET
@@ -94,7 +97,7 @@ def main(argv=None) -> int:
                                zorder=4)
             sig = [r["sigma"] for r in rows if r["D"] == D and r["quantity"] == q]
             unit = "°" if q == "phase" else " %"
-            ax.text(0.98, 0.97, f"noise σ {min(sig):.2g}–{max(sig):.2g}{unit}", transform=ax.transAxes,
+            ax.text(0.98, 0.97, f"noise σ {min(sig):.2g}{unit}" if max(sig) - min(sig) < 0.005 * max(sig) else f"noise σ {min(sig):.2g}–{max(sig):.2g}{unit}", transform=ax.transAxes,
                     ha="right", va="top", fontsize=10, color=TEXT2)
             if i == 0:
                 ax.set_title(f"{D:g} mm holes", fontsize=14, fontweight="bold", color=TEXT, loc="left")
@@ -111,14 +114,15 @@ def main(argv=None) -> int:
             pad = 0.08 * (hi - lo)
             for k in pair:
                 axes[i, k].set_ylim(lo - pad, hi + pad * 1.8)
-    axes[0, 0].legend(fontsize=11, loc="upper right", bbox_to_anchor=(1.0, 0.9), frameon=False,
-                      handletextpad=0.2)
+    if len(periods) > 1:
+        axes[0, 0].legend(fontsize=11, loc="upper right", bbox_to_anchor=(1.0, 0.9), frameon=False,
+                          handletextpad=0.2)
     runs = "; ".join(f"{g[0]:g} s: {len(g[1])} run{'s' if len(g[1]) > 1 else ''}" for g in groups)
     fig.suptitle(f"Lock-in (square-wave heating, {runs} averaged): contrast vs ligament per hole diameter",
                  fontsize=15, fontweight="bold", color=TEXT, x=0.01, ha="left")
     fig.text(0.01, 0.01, "Phase: lag of the fundamental over the hole minus the smoothed sound-face phase; amplitude: "
              "A / smoothed sound-face A − 1;\nmean over the hole centre, from the averaged lock-in maps. "
-             "Filled: |z| > 3 vs hole-free face sites; hollow: not detected. Through holes not shown.\nRinged: one 2 mm hole that behaves deeper than its probed depth, left off the line.",
+             "Filled: phase |z| > 3, amplitude z > 3 vs hole-free face sites; hollow: not detected. Through holes not shown.\nRinged: one 2 mm hole that behaves deeper than its probed depth, left off the line.",
              fontsize=10, color=TEXT2, ha="left")
     fig.tight_layout(rect=(0, 0.06, 1, 0.95))
     p = OUT / "slides" / "lockin_contrast_vs_ligament.png"
