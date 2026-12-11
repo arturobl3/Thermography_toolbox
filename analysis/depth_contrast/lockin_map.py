@@ -38,20 +38,21 @@ def smooth_bg(img, bgmask, sigma_px):
     return np.where(den > 1e-3, num / np.maximum(den, 1e-6), np.nan)
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("sessions", nargs="+")
-    args = ap.parse_args(argv)
+def averaged_maps(sessions):
+    """Phase and amplitude contrast maps per requested period, repeats averaged pixel by pixel.
 
+    Returns (rows [(period, sessions, dphi, C, [noise_phase, noise_amp])], holes, sc, roi,
+    face_s, sites_list) in the first session's frame; sites_list = holes + null sites (contrast.sites).
+    """
     groups = {}
-    for s in args.sessions:
+    for s in sessions:
         P = json.load(open(OUT / f"{s}_lockin.json"))["period_requested_s"]
         groups.setdefault(round(P, 3), []).append(s)
-    first = args.sessions[0]
+    first = sessions[0]
     z0 = np.load(OUT / f"{first}_lockin.npz")
     roi, face = tuple(int(v) for v in z0["roi"]), z0["face"]
     holes, inner, outer, sc = geometry(align(first))
-    _, bgmask, face_s, _ = sites(holes, inner, outer, sc, roi)
+    site_list, bgmask, face_s, _ = sites(holes, inner, outer, sc, roi)
     bg = bgmask & face
     sig = SIGMA_MM * sc
 
@@ -70,6 +71,14 @@ def main(argv=None) -> int:
         C = contrast_map(A, bg, face_s, sig) * 100
         noise = [1.4826 * np.nanmedian(np.abs(m[bg] - np.nanmedian(m[bg]))) for m in (dphi, C)]
         rows.append((P, ss, dphi, C, noise))
+    return rows, holes, sc, roi, face_s, site_list
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("sessions", nargs="+")
+    args = ap.parse_args(argv)
+    rows, holes, sc, roi, face_s, _ = averaged_maps(args.sessions)
 
     r0, r1, c0, c1 = roi
     ext = (c0 - 0.5, c1 - 0.5, r1 - 0.5, r0 - 0.5)
