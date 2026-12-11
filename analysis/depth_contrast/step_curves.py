@@ -101,11 +101,6 @@ def main(argv=None) -> int:
             if not fit.all():
                 ax.scatter(x[~fit], y[~fit], s=170, marker="o", facecolor="none", edgecolor=TEXT2, lw=1,
                            zorder=4)
-        if D == 2.0:
-            r = max((r for r in rows if r["id"] == OUTLIER), key=lambda r: r["contrast_pct"])
-            ax.annotate(f"{OUTLIER}\n(outlier)", (r["ligament_mm"] + 0.08, r["contrast_pct"]),
-                        xytext=(r["ligament_mm"] + 0.45, r["contrast_pct"] + 4), fontsize=11, color=TEXT,
-                        arrowprops=dict(arrowstyle="-", color=TEXT2, lw=0.8))
         sig = [r["sigma_pct"] for r in rows if r["D"] == D]
         ax.set_title(f"{D:g} mm holes", fontsize=14, fontweight="bold", color=TEXT, loc="left")
         ax.text(0.98, 0.97, f"noise σ {min(sig):.1f}–{max(sig):.1f} %", transform=ax.transAxes, ha="right",
@@ -125,7 +120,7 @@ def main(argv=None) -> int:
                  fontsize=15, fontweight="bold", color=TEXT, x=0.01, ha="left")
     fig.text(0.01, 0.01, "Contrast = per-pixel rise over the smoothed sound face − 1, mean over the hole centre, from "
              "the averaged step maps (runs rotated onto d10).\nFilled: z > 3 vs hole-free face sites; hollow: not detected. "
-             "Through holes not shown. Lines skip D2-s2 (probed 0.98 mm, behaves like ~1.8 mm; ringed).", fontsize=10, color=TEXT2, ha="left")
+             "Through holes not shown. Ringed: one 2 mm hole that behaves deeper than its probed depth, left off the line.", fontsize=10, color=TEXT2, ha="left")
     fig.tight_layout(rect=(0, 0.07, 1, 0.94))
     p = OUT / "slides" / "step_contrast_vs_ligament.png"
     fig.savefig(p, dpi=200)
