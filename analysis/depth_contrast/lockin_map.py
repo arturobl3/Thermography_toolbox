@@ -93,10 +93,9 @@ def main(argv=None) -> int:
                 r, c = h["new_px"]
                 ax.add_patch(Circle((c, r), h["diameter_mm"] / 2 * sc, fill=False, lw=0.5, ec="0.25",
                                     ls="-" if h["through"] else (0, (2, 1.5))))
-                if j == 0:
-                    lab = "T" if h["through"] else f"{h['ligament_mm']:.2f}"
-                    off = (h["diameter_mm"] / 2 * sc + 5.5) if h["row"] == "outer" else -(h["diameter_mm"] / 2 * sc + 3.5)
-                    ax.text(c, r + off, lab, ha="center", va="center", fontsize=5.5, color="0.15")
+                lab = "T" if h["through"] else f"{h['ligament_mm']:.2f}"
+                off = (h["diameter_mm"] / 2 * sc + 5.5) if h["row"] == "outer" else -(h["diameter_mm"] / 2 * sc + 3.5)
+                ax.text(c, r + off, lab, ha="center", va="center", fontsize=5.5, color="0.15")
             ax.set_xticks([]), ax.set_yticks([])
             runs = f"{len(ss)} runs averaged" if len(ss) > 1 else ss[0]
             ax.set_title(f"period {P:g} s ({runs}): {unit}, noise σ {nz:.2g}", fontsize=9)
